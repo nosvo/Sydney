@@ -1,0 +1,155 @@
+package me.aidan.sydney.modules.impl.combat;
+
+import me.aidan.sydney.Sydney;
+import me.aidan.sydney.events.SubscribeEvent;
+import me.aidan.sydney.events.impl.PlayerJumpEvent;
+import me.aidan.sydney.events.impl.PlayerUpdateEvent;
+import me.aidan.sydney.modules.Module;
+import me.aidan.sydney.modules.RegisterModule;
+import me.aidan.sydney.settings.impl.BooleanSetting;
+import me.aidan.sydney.settings.impl.NumberSetting;
+import me.aidan.sydney.settings.impl.ModeSetting;
+import me.aidan.sydney.utils.minecraft.BlockPlacementEngine;
+import me.aidan.sydney.utils.minecraft.BlockPlacementEngine.Settings;
+import me.aidan.sydney.utils.minecraft.PositionUtils;
+import me.aidan.sydney.utils.minecraft.WorldUtils;
+import me.aidan.sydney.utils.rotations.RotationUtils;
+import net.minecraft.entity.ExperienceOrbEntity;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.decoration.EndCrystalEntity;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.Items;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
+
+@RegisterModule(name = "SelfFill", description = "Automatically places a block in the spot that you were previously in.", category = Module.Category.COMBAT)
+public class SelfFillModule extends Module {
+    private final Settings settings = Settings.create();
+
+    public ModeSetting jumpMode = new ModeSetting("JumpMode", "The mode that will be used for jumping.", "Normal", new String[]{"Normal", "Packet"});
+    public ModeSetting burrow = new ModeSetting("Burrow", "Teleports you inside of the block that was placed.", new ModeSetting.Visibility(jumpMode, "Packet"), "None", new String[]{"None", "Bypass"});
+
+    public ModeSetting autoSwitch = settings.autoSwitch();
+    public BooleanSetting rotate = settings.rotate();
+    public BooleanSetting strictDirection = settings.strictDirection();
+    public BooleanSetting attack = settings.attack();
+
+    public BooleanSetting obsidianOnly = new BooleanSetting("ObsidianOnly", "Only places using obsidian.", false);
+
+    public BooleanSetting jumpDisable = settings.jumpDisable();
+    public BooleanSetting speedDisable = settings.speedDisable();
+    public BooleanSetting stepDisable = settings.stepDisable();
+    public BooleanSetting teleportDisable = settings.teleportDisable();
+    public BooleanSetting render = settings.render();
+
+    private BlockPos lastPosition = null;
+
+    private boolean jumped = false;
+    private boolean rotatedBypass = false;
+    private int ticks;
+
+    @SubscribeEvent
+    public void onPlayerJump(PlayerJumpEvent event) {
+        if (settings.jumpDisabled()) setToggled(false);
+    }
+
+    @SubscribeEvent
+    public void onPlayerUpdate(PlayerUpdateEvent event) {
+        if (settings.disableRequested()) {
+            setToggled(false);
+            return;
+        }
+
+        if (lastPosition == null) {
+            setToggled(false);
+            return;
+        }
+
+        if (jumpMode.getValue().equalsIgnoreCase("Normal")) {
+            if (!jumped) {
+                mc.player.jump();
+                jumped = true;
+                ticks = 0;
+                return;
+            }
+
+            if (ticks++ < 3) return;
+        }
+
+        Direction direction = WorldUtils.getDirection(lastPosition, strictDirection.getValue());
+        if (direction == null) {
+            setToggled(false);
+            return;
+        }
+
+        if (jumpMode.getValue().equalsIgnoreCase("Packet") && burrow.getValue().equalsIgnoreCase("Bypass")) {
+            if (!rotatedBypass) {
+                Sydney.ROTATION_MANAGER.rotate(RotationUtils.getRotations(WorldUtils.getHitVector(lastPosition, direction)), this);
+                rotatedBypass = true;
+                ticks = 0;
+                return;
+            }
+
+            if (ticks++ < 3) return;
+        }
+
+        if (autoSwitch.getValue().equalsIgnoreCase("None") && (!(mc.player.getMainHandStack().getItem() instanceof BlockItem) || (obsidianOnly.getValue() && mc.player.getMainHandStack().getItem() != Items.OBSIDIAN))) {
+            Sydney.CHAT_MANAGER.tagged("You are currently not holding any " + (obsidianOnly.getValue() ? "valid " : "") + "blocks.", getName());
+            setToggled(false);
+            return;
+        }
+
+        if (!mc.world.getBlockState(lastPosition).isReplaceable()) return;
+        if (!mc.world.getOtherEntities(null, new Box(lastPosition), e -> e != mc.player && !(e instanceof ExperienceOrbEntity) && !(e instanceof ItemEntity) && !(e instanceof EndCrystalEntity)).isEmpty()) return;
+
+        int slot = settings.findSlot(obsidianOnly.getValue() ? Items.OBSIDIAN : null);
+
+        if (!autoSwitch.getValue().equalsIgnoreCase("None") && slot == -1) {
+            Sydney.CHAT_MANAGER.tagged("There are currently no " + (obsidianOnly.getValue() ? "valid " : "") + "blocks in your hotbar.", getName());
+            setToggled(false);
+            return;
+        }
+
+        if (jumpMode.getValue().equals("Packet")) {
+            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(mc.player.getX(), mc.player.getY() + 0.4, mc.player.getZ(), false, mc.player.horizontalCollision));
+            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(mc.player.getX(), mc.player.getY() + 0.75, mc.player.getZ(), false, mc.player.horizontalCollision));
+            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(mc.player.getX(), mc.player.getY() + 1.01, mc.player.getZ(), false, mc.player.horizontalCollision));
+            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(mc.player.getX(), mc.player.getY() + (jumpMode.getValue().equalsIgnoreCase("Packet") && burrow.getValue().equalsIgnoreCase("Bypass") ? 0.99999992 : 1.15), mc.player.getZ(), false, mc.player.horizontalCollision));
+        }
+
+        boolean rotatePlacement = !(jumpMode.getValue().equalsIgnoreCase("Packet") && burrow.getValue().equalsIgnoreCase("Bypass")) && rotate.getValue();
+
+        BlockPlacementEngine.INSTANCE.placeAt(lastPosition, settings.options()
+                .slot(slot)
+                .rotate(rotatePlacement));
+
+        if (jumpMode.getValue().equals("Packet") && burrow.getValue().equalsIgnoreCase("Bypass")) {
+            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(mc.player.getX(), mc.player.getY() + 1.15, mc.player.getZ(), mc.player.isOnGround(), mc.player.horizontalCollision));
+            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.Full(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getYaw(), mc.player.getPitch(), mc.player.isOnGround(), mc.player.horizontalCollision));
+            mc.player.setPos(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+        }
+
+        setToggled(false);
+
+        jumped = false;
+        rotatedBypass = false;
+    }
+
+    @Override
+    public void onEnable() {
+        if (mc.player == null || mc.world == null) {
+            setToggled(false);
+            return;
+        }
+
+        if (!mc.player.isOnGround()) {
+            Sydney.CHAT_MANAGER.tagged("You are currently in the air.", getName());
+            setToggled(false);
+            return;
+        }
+
+        lastPosition = PositionUtils.getFlooredPosition(mc.player);
+    }
+}
