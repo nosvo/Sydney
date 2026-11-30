@@ -20,6 +20,8 @@ import java.util.List;
 public class Renderer3D implements IMinecraft {
     public static boolean RENDERING = false;
 
+    private static final int RING_SEGMENTS = 32;
+
     public static List<VertexCollection> QUADS = new ArrayList<>();
     public static List<VertexCollection> DEBUG_LINES = new ArrayList<>();
 
@@ -108,6 +110,47 @@ public class Renderer3D implements IMinecraft {
                 new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ, startColor.getRGB()),
                 new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ, endColor.getRGB()),
                 new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ, startColor.getRGB())));
+    }
+
+    public static void renderRingTrail(MatrixStack matrices, Vec3d center, float radius, float trailHeight, Color color) {
+        if (!RENDERING) return;
+
+        float height = Math.abs(trailHeight);
+        if (!isFrustumVisible(new Box(center.x - radius, center.y, center.z - radius, center.x + radius, center.y + height, center.z + radius))) return;
+
+        Matrix4f matrix = matrices.peek().getPositionMatrix();
+        Vec3d origin = cameraTransform(center);
+        int topColor = new Color(color.getRed(), color.getGreen(), color.getBlue(), 0).getRGB();
+
+        for (int segment = 0; segment < RING_SEGMENTS; segment++) {
+            double firstX = radius * Math.cos(Math.PI * 2 * segment / RING_SEGMENTS);
+            double firstZ = radius * Math.sin(Math.PI * 2 * segment / RING_SEGMENTS);
+            double secondX = radius * Math.cos(Math.PI * 2 * (segment + 1) / RING_SEGMENTS);
+            double secondZ = radius * Math.sin(Math.PI * 2 * (segment + 1) / RING_SEGMENTS);
+
+            QUADS.add(new VertexCollection(new Vertex(matrix, (float) (origin.x + firstX), (float) origin.y, (float) (origin.z + firstZ), color.getRGB()),
+                    new Vertex(matrix, (float) (origin.x + firstX), (float) origin.y + trailHeight, (float) (origin.z + firstZ), topColor),
+                    new Vertex(matrix, (float) (origin.x + secondX), (float) origin.y + trailHeight, (float) (origin.z + secondZ), topColor),
+                    new Vertex(matrix, (float) (origin.x + secondX), (float) origin.y, (float) (origin.z + secondZ), color.getRGB())));
+        }
+    }
+
+    public static void renderRingOutline(MatrixStack matrices, Vec3d center, float radius, Color color) {
+        if (!RENDERING) return;
+        if (!isFrustumVisible(new Box(center.x - radius, center.y - 0.05, center.z - radius, center.x + radius, center.y + 0.05, center.z + radius))) return;
+
+        Matrix4f matrix = matrices.peek().getPositionMatrix();
+        Vec3d origin = cameraTransform(center);
+
+        for (int segment = 0; segment < RING_SEGMENTS; segment++) {
+            double firstX = radius * Math.cos(Math.PI * 2 * segment / RING_SEGMENTS);
+            double firstZ = radius * Math.sin(Math.PI * 2 * segment / RING_SEGMENTS);
+            double secondX = radius * Math.cos(Math.PI * 2 * (segment + 1) / RING_SEGMENTS);
+            double secondZ = radius * Math.sin(Math.PI * 2 * (segment + 1) / RING_SEGMENTS);
+
+            DEBUG_LINES.add(new VertexCollection(new Vertex(matrix, (float) (origin.x + firstX), (float) origin.y, (float) (origin.z + firstZ), color.getRGB()),
+                    new Vertex(matrix, (float) (origin.x + secondX), (float) origin.y, (float) (origin.z + secondZ), color.getRGB())));
+        }
     }
 
     public static void renderLine(MatrixStack matrices, Vec3d from, Vec3d to, Color color) {

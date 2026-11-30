@@ -150,8 +150,21 @@ public class KillAuraModule extends Module {
         Vec3d vec3d = EntityUtils.getRenderPos(target, event.getTickDelta());
         Box box = new Box(vec3d.x - target.getBoundingBox().getLengthX() / 2, vec3d.y, vec3d.z - target.getBoundingBox().getLengthZ() / 2, vec3d.x + target.getBoundingBox().getLengthX() / 2, vec3d.y + target.getBoundingBox().getLengthY(), vec3d.z + target.getBoundingBox().getLengthZ() / 2);
 
-        if (mode.getValue().equalsIgnoreCase("Fill") || mode.getValue().equalsIgnoreCase("Both")) Renderer3D.renderBox(event.getMatrices(), box, fillColor.getColor());
-        if (mode.getValue().equalsIgnoreCase("Outline") || mode.getValue().equalsIgnoreCase("Both")) Renderer3D.renderBoxOutline(event.getMatrices(), box, outlineColor.getColor());
+        float radius = Math.min((float) ((box.getLengthX() + box.getLengthZ()) / 2.0), 4.0f);
+
+        float cyclePhase = (System.currentTimeMillis() % 3000L) / 1500.0f;
+        boolean firstHalf = cyclePhase < 1.0f;
+        float mirroredPhase = cyclePhase > 1.0f ? 2.0f - cyclePhase : cyclePhase;
+        float heightProgress = (float) (-(Math.cos(Math.PI * mirroredPhase) - 1.0) / 2.0);
+
+        Vec3d center = new Vec3d(vec3d.x, box.minY + heightProgress * (box.getLengthY() - 0.1) + 0.2, vec3d.z);
+
+        float trailFade = heightProgress * 2.0f;
+        if (trailFade > 1.0f) trailFade = 2.0f - trailFade;
+        float trailHeight = (firstHalf ? -1.0f : 1.0f) * (0.3f * trailFade);
+
+        if (mode.getValue().equalsIgnoreCase("Fill") || mode.getValue().equalsIgnoreCase("Both")) Renderer3D.renderRingTrail(event.getMatrices(), center, radius, trailHeight, fillColor.getColor());
+        if (mode.getValue().equalsIgnoreCase("Outline") || mode.getValue().equalsIgnoreCase("Both")) Renderer3D.renderRingOutline(event.getMatrices(), center, radius, outlineColor.getColor());
     }
 
     @Override
