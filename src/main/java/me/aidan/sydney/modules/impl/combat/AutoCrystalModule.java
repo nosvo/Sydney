@@ -81,7 +81,7 @@ public class AutoCrystalModule extends Module {
     public BooleanSetting antiSuicide = new BooleanSetting("AntiSuicide", "Prevents crystals from accidentally killing you when you're low on health.", true);
     public BooleanSetting ignoreTerrain = new BooleanSetting("IgnoreTerrain", "Ignores terrain that can be destroyed when calculating damage.", true);
 
-    public ModeSetting animationMode = new ModeSetting("Animation", "The animation that will be applied to the rendering.", "Static", new String[]{"Static", "Slide"});
+    public ModeSetting animationMode = new ModeSetting("Animation", "The animation that will be applied to the rendering.", "Static", new String[]{"Static", "Slide", "MultiFade"});
     public ModeSetting mode = new ModeSetting("Mode", "The mode for the auto crystal render.", "Fade", new String[]{"Fade", "Shrink"});
     public NumberSetting duration = new NumberSetting("Duration", "The duration for the place render.", 300, 0, 1000);
     public NumberSetting slideSmoothness = new NumberSetting("Smoothness", "The smoothness for the slide while place position is changing.", 1, 0, 20);

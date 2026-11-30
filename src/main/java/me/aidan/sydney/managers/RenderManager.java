@@ -33,6 +33,7 @@ public class RenderManager implements IMinecraft {
     @Getter public CopyOnWriteArrayList<RenderPosition> renderPositions = new CopyOnWriteArrayList<>();
 
     private Target crystalTarget;
+    private final CopyOnWriteArrayList<Target> multiFadeTargets = new CopyOnWriteArrayList<>();
     private BlockPos prevPosition = null;
     private Vec3d renderPosition = null;
 
@@ -68,9 +69,15 @@ public class RenderManager implements IMinecraft {
     @SubscribeEvent
     public void onRenderWorld$autoCrystal(RenderWorldEvent event) {
         if (mc.player == null || mc.world == null) return;
-        if (crystalTarget == null || crystalTarget.getPosition() == null) return;
 
         AutoCrystalModule autoCrystalModule = Sydney.MODULE_MANAGER.getModule(AutoCrystalModule.class);
+
+        if (autoCrystalModule.animationMode.getValue().equalsIgnoreCase("MultiFade")) {
+            renderMultiFade(event, autoCrystalModule);
+            return;
+        }
+
+        if (crystalTarget == null || crystalTarget.getPosition() == null) return;
 
         float scale;
         if (crystalTarget.getTarget() == 1) scale = Easing.ease(Easing.toDelta(crystalTarget.getTime(), autoCrystalModule.duration.getValue().intValue()), Easing.Method.EASE_OUT_CUBIC);
@@ -103,13 +110,16 @@ public class RenderManager implements IMinecraft {
     @SubscribeEvent
     public void onRenderWorld$autoCrystalExtra(RenderWorldEvent.Post event) {
         if (mc.player == null || mc.world == null) return;
-        if (crystalTarget == null || crystalTarget.getPosition() == null) return;
-        if (crystalTarget.getTarget() != 1) return;
 
-        MatrixStack matrices = event.getMatrices();
         AutoCrystalModule module = Sydney.MODULE_MANAGER.getModule(AutoCrystalModule.class);
 
-        Vec3d vec3d = new Vec3d(crystalTarget.getPosition().toCenterPos().x - mc.getEntityRenderDispatcher().camera.getPos().x, crystalTarget.getPosition().toCenterPos().y - mc.getEntityRenderDispatcher().camera.getPos().y, crystalTarget.getPosition().toCenterPos().z - mc.getEntityRenderDispatcher().camera.getPos().z);
+        Target target = getActiveTarget(module);
+        if (target == null || target.getPosition() == null) return;
+        if (target.getTarget() != 1) return;
+
+        MatrixStack matrices = event.getMatrices();
+
+        Vec3d vec3d = new Vec3d(target.getPosition().toCenterPos().x - mc.getEntityRenderDispatcher().camera.getPos().x, target.getPosition().toCenterPos().y - mc.getEntityRenderDispatcher().camera.getPos().y, target.getPosition().toCenterPos().z - mc.getEntityRenderDispatcher().camera.getPos().z);
         if(module.animationMode.getValue().equals("Slide")) vec3d = new Vec3d(renderPosition.x + 0.5 - mc.getEntityRenderDispatcher().camera.getPos().x, renderPosition.y + 0.5 - mc.getEntityRenderDispatcher().camera.getPos().y, renderPosition.z + 0.5 - mc.getEntityRenderDispatcher().camera.getPos().z);
 
         if (module.icon.getValue()) {
@@ -154,7 +164,18 @@ public class RenderManager implements IMinecraft {
     }
 
     public void setRenderPosition(BlockPos position) {
-        if (!Sydney.MODULE_MANAGER.getModule(AutoCrystalModule.class).isToggled()) position = null;
+        AutoCrystalModule module = Sydney.MODULE_MANAGER.getModule(AutoCrystalModule.class);
+        if (!module.isToggled()) position = null;
+
+        if (module.animationMode.getValue().equalsIgnoreCase("MultiFade")) {
+            setMultiFadePosition(position);
+            return;
+        }
+
+        if (!multiFadeTargets.isEmpty()) {
+            multiFadeTargets.clear();
+            crystalTarget = null;
+        }
 
         if (position == null) {
             if (crystalTarget != null) {
@@ -171,6 +192,70 @@ public class RenderManager implements IMinecraft {
             } else {
                 crystalTarget.setPosition(position);
             }
+        }
+    }
+
+    private void renderMultiFade(RenderWorldEvent event, AutoCrystalModule module) {
+        for (Target target : multiFadeTargets) {
+            if (target.getPosition() == null) continue;
+
+            float scale = getScale(target, module);
+            if (scale <= 0) continue;
+
+            Box box = new Box(target.getPosition());
+            if (module.mode.getValue().equalsIgnoreCase("Shrink")) box = new Box(target.getPosition()).contract(0.5).expand(MathHelper.clamp(scale / 2.0, 0.0, 0.5));
+
+            if (module.renderMode.getValue().equalsIgnoreCase("Fill") || module.renderMode.getValue().equalsIgnoreCase("Both")) Renderer3D.renderBox(event.getMatrices(), box, Sydney.MODULE_MANAGER.getModule(RendersModule.class).getColor(module.mode.getValue(), module.fillColor.getColor(), scale));
+            if (module.renderMode.getValue().equalsIgnoreCase("Outline") || module.renderMode.getValue().equalsIgnoreCase("Both")) Renderer3D.renderBoxOutline(event.getMatrices(), box, Sydney.MODULE_MANAGER.getModule(RendersModule.class).getColor(module.mode.getValue(), module.outlineColor.getColor(), scale));
+        }
+
+        multiFadeTargets.removeIf(target -> target.getTarget() != 1 && getScale(target, module) <= 0);
+    }
+
+    private float getScale(Target target, AutoCrystalModule module) {
+        int duration = module.duration.getValue().intValue();
+        if (duration <= 0) return target.getTarget() == 1 ? 1.0f : 0.0f;
+
+        if (target.getTarget() == 1) return Easing.ease(Easing.toDelta(target.getTime(), duration), Easing.Method.EASE_OUT_CUBIC);
+        return 1.0f - Easing.ease(Easing.toDelta(target.getTime(), duration), Easing.Method.EASE_IN_CUBIC);
+    }
+
+    private Target getActiveTarget(AutoCrystalModule module) {
+        if (module.animationMode.getValue().equalsIgnoreCase("MultiFade")) {
+            for (Target target : multiFadeTargets) if (target.getTarget() == 1) return target;
+            return null;
+        }
+
+        return crystalTarget;
+    }
+
+    private void setMultiFadePosition(BlockPos position) {
+        long now = System.currentTimeMillis();
+
+        Target selected = null;
+        if (position != null) {
+            for (Target target : multiFadeTargets) {
+                if (position.equals(target.getPosition())) {
+                    selected = target;
+                    break;
+                }
+            }
+        }
+
+        for (Target target : multiFadeTargets) {
+            if (target == selected || target.getTarget() != 1) continue;
+
+            target.setTarget(0);
+            target.setTime(now);
+        }
+
+        if (position == null) return;
+
+        if (selected == null) {
+            multiFadeTargets.add(new Target(position, 1, now));
+        } else if (selected.getTarget() != 1) {
+            selected.setTarget(1);
+            selected.setTime(now);
         }
     }
 
