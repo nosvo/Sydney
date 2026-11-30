@@ -39,13 +39,17 @@ public class ModuleCommand extends Command {
                 if (module.getSettings().isEmpty()) {
                     Sydney.CHAT_MANAGER.tagged("This module currently has no registered settings.", module.getName(), "module-cmd-" + getName() + "-list");
                 } else {
+                    long listedSettings = module.getSettings().stream()
+                            .filter(setting -> !(setting instanceof CategorySetting category) || category.isToggleable())
+                            .count();
                     StringBuilder builder = new StringBuilder();
                     int index = 0;
 
                     for (Setting setting : module.getSettings()) {
-                        if (setting instanceof CategorySetting) continue;
+                        if (setting instanceof CategorySetting category && !category.isToggleable()) continue;
                         builder.append(ChatUtils.getSecondary()).append(setting.getName()).append(ChatUtils.getPrimary()).append(" [").append(ChatUtils.getSecondary());
 
+                        if (setting instanceof CategorySetting category) builder.append(category.getValue());
                         if (setting instanceof BooleanSetting) builder.append(((BooleanSetting) setting).getValue());
                         if (setting instanceof NumberSetting) builder.append(((NumberSetting) setting).getValue());
                         if (setting instanceof ModeSetting) builder.append(((ModeSetting) setting).getValue());
@@ -54,11 +58,11 @@ public class ModuleCommand extends Command {
                         if (setting instanceof WhitelistSetting) builder.append("...");
                         if (setting instanceof ColorSetting) builder.append("RGBA(").append(((ColorSetting) setting).getColor().getRed()).append(ChatUtils.getPrimary()).append(", ").append(ChatUtils.getSecondary()).append(((ColorSetting) setting).getColor().getGreen()).append(ChatUtils.getPrimary()).append(", ").append(ChatUtils.getSecondary()).append(((ColorSetting) setting).getColor().getBlue()).append(ChatUtils.getPrimary()).append(", ").append(ChatUtils.getSecondary()).append(((ColorSetting) setting).getColor().getAlpha()).append(")").append(ChatUtils.getPrimary()).append(",").append(ChatUtils.getSecondary()).append(" SyRa(").append(((ColorSetting) setting).isSync()).append(ChatUtils.getPrimary()).append(", ").append(ChatUtils.getSecondary()).append(((ColorSetting) setting).isRainbow()).append(")");
 
-                        builder.append(ChatUtils.getPrimary()).append("]").append(ChatUtils.getSecondary()).append(index + 1 == module.getSettings().size() ? "" : ", ");
-                        index++;
+                        builder.append(ChatUtils.getPrimary()).append("]").append(ChatUtils.getSecondary());
+                        if (++index < listedSettings) builder.append(", ");
                     }
 
-                    Sydney.CHAT_MANAGER.message(ChatUtils.getSecondary() + module.getName() + " " + ChatUtils.getPrimary() + "[" + ChatUtils.getSecondary() + module.getSettings().size() + ChatUtils.getPrimary() + "]: " + ChatUtils.getSecondary() + builder, "module-cmd-" + getName() + "-list");
+                    Sydney.CHAT_MANAGER.message(ChatUtils.getSecondary() + module.getName() + " " + ChatUtils.getPrimary() + "[" + ChatUtils.getSecondary() + listedSettings + ChatUtils.getPrimary() + "]: " + ChatUtils.getSecondary() + builder, "module-cmd-" + getName() + "-list");
                 }
             } else if (args[0].equalsIgnoreCase("reset")) {
                 module.resetValues();
@@ -73,6 +77,24 @@ public class ModuleCommand extends Command {
                 args = Arrays.copyOfRange(args, 1, args.length);
 
                 switch (uncastedSetting) {
+                    case CategorySetting setting -> {
+                        if (!setting.isToggleable()) {
+                            Sydney.CHAT_MANAGER.tagged("This category cannot be toggled.", module.getName(), "module-cmd-" + getName());
+                            return;
+                        }
+
+                        if (args.length == 1) {
+                            if (args[0].equalsIgnoreCase("reset")) {
+                                setting.resetValue();
+                                Sydney.CHAT_MANAGER.tagged("Successfully reset the " + ChatUtils.getPrimary() + setting.getName() + ChatUtils.getSecondary() + " setting.", module.getName(), "module-cmd-" + getName());
+                            } else {
+                                setting.setValue(Boolean.parseBoolean(args[0]));
+                                Sydney.CHAT_MANAGER.tagged("Successfully set " + ChatUtils.getPrimary() + setting.getName() + ChatUtils.getSecondary() + " to " + ChatUtils.getPrimary() + setting.getValue() + ChatUtils.getSecondary() + ".", module.getName(), "module-cmd-" + getName());
+                            }
+                        } else {
+                            Sydney.CHAT_MANAGER.info(module.getName().toLowerCase() + " " + setting.getName().toLowerCase() + " <[value]|reset>");
+                        }
+                    }
                     case BooleanSetting setting -> {
                         if (setting == module.drawn) {
                             Sydney.CHAT_MANAGER.tagged("This setting is the module's main Drawn setting. Please use the " + ChatUtils.getPrimary() + "drawn" + ChatUtils.getSecondary() + " command instead.", module.getName(), getName());

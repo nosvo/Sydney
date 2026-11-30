@@ -57,10 +57,19 @@ public class ModuleButton extends Button {
         Sydney.FONT_MANAGER.drawTextWithShadow(context, (module.isToggled() ? "" : Formatting.GRAY ) + module.getName(), getX() + getTextPadding(), getY() + 2, Color.WHITE);
 
         if(open) {
+            int settingsHeight = 0;
             for(Button button : buttons) {
                 if(!button.isVisible()) continue;
                 button.render(context, mouseX, mouseY, delta);
+                settingsHeight += button.getHeight();
                 if(button.isHovering(mouseX, mouseY) && Sydney.CLICK_GUI.getDescriptionFrame().getDescription().isEmpty()) Sydney.CLICK_GUI.getDescriptionFrame().setDescription(button.getDescription());
+            }
+
+            // Keep the accent beside the settings only; the module title stays unmarked.
+            if(settingsHeight > 0) {
+                Renderer2D.renderQuad(context.getMatrices(), getX() + getPadding() + 1, getY() + getHeight(),
+                    getX() + getPadding() + 2, getY() + getHeight() + settingsHeight - 1,
+                    ClickGuiScreen.getButtonColor(getParent().getY(), 80));
             }
         }
     }

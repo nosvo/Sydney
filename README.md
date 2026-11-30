@@ -15,12 +15,15 @@ A Minecraft utility mod for **1.21.4**.
 ## Building
 
 ```bash
-./gradlew build
+./gradlew clean build
 ```
 
 The output jar is placed in `build/libs/`.
 
-## Credits
+## Devs
 
-- Forked from the original Sydney Legacy repository: https://github.com/sydney-client/Sydney-Legacy
+- Nosvo : main developer,new clickgui,fixes etc.
+- ItsMahir : scaffold module,gui improvements,strict reversestep and etc.
+
+## Credits
 - Event bus based on **Orbit** by Meteor Development.

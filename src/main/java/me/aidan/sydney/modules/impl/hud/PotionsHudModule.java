@@ -22,12 +22,11 @@ import java.util.Comparator;
 import java.util.List;
 
 public class PotionsHudModule extends HudElement {
-    public CategorySetting potionsCategory = new CategorySetting("Potions", "The settings for information about potion effects and their status.");
-    public BooleanSetting potions = new BooleanSetting("Potions", "Enabled", "Renders the name and status of every potion effect you have.", new CategorySetting.Visibility(potionsCategory), true);
-    public BooleanSetting potionIcons = new BooleanSetting("PotionIcons", "Icons", "Whether or not to render the icons next to the potion's name.", new CategorySetting.Visibility(potionsCategory), true);
-    public ModeSetting potionColor = new ModeSetting("PotionColor", "Color", "The color that will be used in rendering the potion's text.", new CategorySetting.Visibility(potionsCategory), "Enhanced", new String[]{"Vanilla", "Enhanced", "Client"});
-    public ModeSetting potionSorting = new ModeSetting("PotionSorting", "Sorting", "The sorting for the potion effects rendered.", new CategorySetting.Visibility(potionsCategory), "Alphabetical", new String[]{"None", "Width", "Alphabetical"});
-    public ModeSetting vanillaPotions = new ModeSetting("VanillaPotions", "The way that the vanilla potion icons will be handled.", new CategorySetting.Visibility(potionsCategory), "Hide", new String[]{"Keep", "Move", "Hide"});
+    public CategorySetting potions = new CategorySetting("Potions", "Renders potion effect names and status information.", true);
+    public BooleanSetting potionIcons = new BooleanSetting("PotionIcons", "Icons", "Whether or not to render the icons next to the potion's name.", new CategorySetting.Visibility(potions), true);
+    public ModeSetting potionColor = new ModeSetting("PotionColor", "Color", "The color that will be used in rendering the potion's text.", new CategorySetting.Visibility(potions), "Enhanced", new String[]{"Vanilla", "Enhanced", "Client"});
+    public ModeSetting potionSorting = new ModeSetting("PotionSorting", "Sorting", "The sorting for the potion effects rendered.", new CategorySetting.Visibility(potions), "Alphabetical", new String[]{"None", "Width", "Alphabetical"});
+    public ModeSetting vanillaPotions = new ModeSetting("VanillaPotions", "The way that the vanilla potion icons will be handled.", new CategorySetting.Visibility(potions), "Hide", new String[]{"Keep", "Move", "Hide"});
 
     private final Animation potionsAnimation = new Animation(300, Easing.Method.EASE_OUT_CUBIC);
     private List<PotionEntry> potionEntries = new ArrayList<>();

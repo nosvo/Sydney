@@ -12,9 +12,8 @@ public class SwingModule extends Module {
     public ModeSetting hand = new ModeSetting("Hand", "The hand that will be used for swinging.", "Default", new String[]{"Default", "None", "Packet", "Mainhand", "Offhand", "Both"});
     public BooleanSetting noPacket = new BooleanSetting("NoPacket", "Only swings clientside, meaning nobody will be able to tell if you're swinging or not.", new ModeSetting.Visibility(hand, "Default", "Mainhand", "Offhand", "Both"), false);
 
-    public CategorySetting speedCategory = new CategorySetting("Speed", "The category containing all settings related to swing speed.");
-    public BooleanSetting modifySpeed = new BooleanSetting("ModifySpeed", "Enabled", "Modifies the speed of your swing animation.", new CategorySetting.Visibility(speedCategory), false);
-    public NumberSetting speed = new NumberSetting("Speed", "Amount", "The speed at which your hand will be swinging.", new BooleanSetting.Visibility(modifySpeed, true), 15, 1, 20);
+    public CategorySetting modifySpeed = new CategorySetting("ModifySpeed", "Speed", "Modifies the swing animation speed.", false);
+    public NumberSetting speed = new NumberSetting("Speed", "Amount", "The speed at which your hand will be swinging.", new CategorySetting.Visibility(modifySpeed), 15, 1, 20);
 
     public CategorySetting translationCategory = new CategorySetting("Translation", "The category related to the swing translations.");
     public BooleanSetting translateX = new BooleanSetting("TranslateX", "X", "Enables the swing translation on the X axis.", new CategorySetting.Visibility(translationCategory), true);

@@ -5,7 +5,6 @@ import me.aidan.sydney.gui.ClickGuiScreen;
 import me.aidan.sydney.gui.api.Button;
 import me.aidan.sydney.gui.api.Frame;
 import me.aidan.sydney.settings.impl.ModeSetting;
-import me.aidan.sydney.utils.color.ColorUtils;
 import me.aidan.sydney.utils.graphics.Renderer2D;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Formatting;
@@ -25,7 +24,9 @@ public class ModeButton extends Button {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Renderer2D.renderQuad(context.getMatrices(), getX() + getPadding() + 1, getY(), getX() + getWidth() - getPadding() - 1, getY() + getParent().getHeight() - 1, ClickGuiScreen.getButtonColor(getY(), 100));
-        Renderer2D.renderQuad(context.getMatrices(), getX() + getPadding() + 1, getY(), getX() + getPadding() + 2, getY() + getHeight() - 1, ClickGuiScreen.getButtonColor(getY(), 255));
+        if (open) {
+            Renderer2D.renderQuad(context.getMatrices(), getX() + getPadding() + 3, getY(), getX() + getPadding() + 4, getY() + getHeight() - 1, ClickGuiScreen.getButtonColor(getParent().getY(), 80));
+        }
 
         Sydney.FONT_MANAGER.drawTextWithShadow(context, setting.getTag(), getX() + getTextPadding() + 1, getY() + 2, Color.WHITE);
         Sydney.FONT_MANAGER.drawTextWithShadow(context, Formatting.GRAY + setting.getValue(), getX() + getWidth() - getTextPadding() - 1 - Sydney.FONT_MANAGER.getWidth(setting.getValue()), getY() + 2, Color.WHITE);

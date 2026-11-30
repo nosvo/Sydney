@@ -25,6 +25,7 @@ import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.item.ArmorItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -33,8 +34,11 @@ import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.util.Hand;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.*;
+import net.minecraft.particle.ParticleTypes;
 
 import java.text.DecimalFormat;
 import java.util.*;
@@ -50,6 +54,7 @@ public class AutoCrystalModule extends Module {
     public NumberSetting maxSelfBreakDamage = new NumberSetting("MaxSelfBreakDamage", "MaxSelfBreak", "The maximum damage that can be dealt to you when breaking crystals.", new BooleanSetting.Visibility(attack, true), 10.0, 0.0, 36.0);
     public ModeSetting antiWeakness = new ModeSetting("AntiWeakness", "Allows you to attack crystals when weaknessed.", "None", new String[]{"None", "Normal", "Silent"});
     public BooleanSetting instant = new BooleanSetting("Instant", "Instantly attacks crystals once they spawn.", true);
+    public BooleanSetting simulate = new BooleanSetting("Simulate", "ItsMahir tech lol", false);
     public BooleanSetting await = new BooleanSetting("Await", "Only attacks crystals that you placed while they are still within the ping window.", new BooleanSetting.Visibility(instant, true), true);
     public BooleanSetting inhibit = new BooleanSetting("Inhibit", "Prevents excessive attacks on crystals by blacklisting crystals when attacking them.", true);
 
@@ -95,6 +100,10 @@ public class AutoCrystalModule extends Module {
     private final Map<Integer, Long> attackedCrystals = new ConcurrentHashMap<>();
     private final Map<BlockPos, Long> placedCrystals = new ConcurrentHashMap<>();
     private final Map<BlockPos, Long> countedCrystals = new ConcurrentHashMap<>();
+    private final Map<BlockPos, EndCrystalEntity> simulatedCrystals = new ConcurrentHashMap<>();
+    private final Map<BlockPos, Long> simulatedCrystalTimes = new ConcurrentHashMap<>();
+    private final Set<Integer> simulatedCrystalIds = ConcurrentHashMap.newKeySet();
+    private final Map<Integer, HiddenCrystal> overlapHiddenCrystals = new ConcurrentHashMap<>();
 
     private final Timer attackTimer = new Timer();
     private final Timer placeTimer = new Timer();
@@ -102,6 +111,7 @@ public class AutoCrystalModule extends Module {
     private boolean alternate = false;
 
     private int switchBackSlot = -1;
+    private int nextSimulatedCrystalId = -1;
 
     @Getter private PlayerEntity target = null;
 
@@ -118,6 +128,13 @@ public class AutoCrystalModule extends Module {
     @SubscribeEvent
     public void onPlayerUpdate(PlayerUpdateEvent event) {
         if (mc.player == null || mc.world == null) return;
+
+        if (!simulate.getValue()) clearSimulatedCrystals();
+        else {
+            long now = System.currentTimeMillis();
+            expireSimulatedCrystals(now);
+            maintainSimulatedCrystalVisibility();
+        }
 
         long now = System.currentTimeMillis();
         long ping = Sydney.SERVER_MANAGER.getPing();
@@ -158,12 +175,14 @@ public class AutoCrystalModule extends Module {
     @SubscribeEvent
     public void onEntitySpawn(EntitySpawnEvent event) {
         if (mc.player == null || mc.world == null) return;
+        if (!(event.getEntity() instanceof EndCrystalEntity crystal)) return;
+        if (simulatedCrystalIds.contains(crystal.getId())) return;
+
+        if (simulate.getValue()) hideActualCrystal(crystal);
 
         if (!attack.getValue() || !instant.getValue()) return;
         if (!attackTimer.hasTimeElapsed(1000.0f - attackSpeed.getValue().floatValue() * 50.0f))
             return;
-
-        if (!(event.getEntity() instanceof EndCrystalEntity crystal)) return;
 
         if (inhibit.getValue() && attackedCrystals.containsKey(crystal.getId())) return;
         if (await.getValue() && !placedCrystals.containsKey(crystal.getBlockPos().down())) return;
@@ -267,6 +286,7 @@ public class AutoCrystalModule extends Module {
         attackedCrystals.clear();
         placedCrystals.clear();
         countedCrystals.clear();
+        clearSimulatedCrystals();
 
         alternate = false;
 
@@ -292,6 +312,7 @@ public class AutoCrystalModule extends Module {
         boolean flag = placeTarget != null && placeTarget.obstructions != null && !placeTarget.obstructions.isEmpty();
         for (Entity entity : flag ? placeTarget.obstructions : mc.world.getEntities()) {
             if (!(entity instanceof EndCrystalEntity crystal)) continue;
+            if (simulatedCrystalIds.contains(crystal.getId())) continue;
             if (!crystal.isAlive()) continue;
             if (inhibit.getValue() && attackedCrystals.containsKey(entity.getId())) continue;
             if (!flag && !placedCrystals.containsKey(crystal.getBlockPos().down())) continue;
@@ -378,6 +399,7 @@ public class AutoCrystalModule extends Module {
         float optimalDamage = 0.0f;
 
         for (Entity entity : mc.world.getEntities()) {
+            if (simulatedCrystalIds.contains(entity.getId())) continue;
             if (!(entity instanceof EndCrystalEntity crystal)) continue;
             if (!crystal.isAlive()) continue;
             if (inhibit.getValue() && attackedCrystals.containsKey(entity.getId())) continue;
@@ -586,6 +608,8 @@ public class AutoCrystalModule extends Module {
         mc.getNetworkHandler().sendPacket(PlayerInteractEntityC2SPacket.attack(crystal, mc.player.isSneaking()));
         mc.getNetworkHandler().sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
 
+        if (simulate.getValue()) simulateCrystalBreak(crystal);
+
         if (switched) {
             InventoryUtils.switchBack(antiWeakness.getValue(), 0, previousSlot);
         }
@@ -613,8 +637,97 @@ public class AutoCrystalModule extends Module {
 
         placedCrystals.put(position, System.currentTimeMillis());
         countedCrystals.put(position, System.currentTimeMillis());
+        if (simulate.getValue()) simulateCrystalPlace(position);
         placeTimer.reset();
     }
+
+    private void simulateCrystalPlace(BlockPos position) {
+        clearSimulatedCrystalVisuals();
+
+        EndCrystalEntity crystal = new EndCrystalEntity(mc.world,
+                position.getX() + 0.5, position.getY() + 1.0, position.getZ() + 0.5);
+        crystal.setShowBottom(false);
+        crystal.setId(nextSimulatedCrystalId--);
+        if (nextSimulatedCrystalId >= 0) nextSimulatedCrystalId = -1;
+
+        simulatedCrystals.put(position.toImmutable(), crystal);
+        simulatedCrystalTimes.put(position.toImmutable(), System.currentTimeMillis());
+        simulatedCrystalIds.add(crystal.getId());
+        maintainSimulatedCrystalVisibility();
+        ((ClientWorld) mc.world).addEntity(crystal);
+        mc.world.playSound(position.getX() + 0.5, position.getY() + 1.0, position.getZ() + 0.5,
+                SoundEvents.BLOCK_GLASS_PLACE, SoundCategory.BLOCKS, 0.7f, 1.0f, false);
+    }
+
+    private void simulateCrystalBreak(EndCrystalEntity crystal) {
+        clearSimulatedCrystalVisuals();
+        hideActualCrystal(crystal);
+
+        mc.world.playSound(crystal.getX(), crystal.getY(), crystal.getZ(),
+                SoundEvents.ENTITY_GENERIC_EXPLODE.value(), SoundCategory.BLOCKS, 4.0f,
+                (1.0f + (mc.world.random.nextFloat() - mc.world.random.nextFloat()) * 0.2f) * 0.7f, false);
+        mc.world.addParticle(ParticleTypes.EXPLOSION, crystal.getX(), crystal.getY(), crystal.getZ(), 0.0, 0.0, 0.0);
+    }
+
+    private void hideActualCrystal(EndCrystalEntity crystal) {
+        overlapHiddenCrystals.computeIfAbsent(crystal.getId(), id -> {
+            return new HiddenCrystal(crystal, crystal.isInvisible());
+        });
+        crystal.setInvisible(true);
+    }
+
+    private void maintainSimulatedCrystalVisibility() {
+        for (Map.Entry<Integer, HiddenCrystal> entry : overlapHiddenCrystals.entrySet()) {
+            HiddenCrystal hidden = entry.getValue();
+            if (mc.world.getEntityById(entry.getKey()) != hidden.crystal()) {
+                overlapHiddenCrystals.remove(entry.getKey());
+                continue;
+            }
+
+            hidden.crystal().setInvisible(true);
+        }
+
+        // Simulate replaces every server-rendered crystal locally, so stacked real entities
+        // can never show through or multiply around the single preview crystal.
+        for (Entity entity : mc.world.getEntities()) {
+            if (entity instanceof EndCrystalEntity crystal && !simulatedCrystalIds.contains(crystal.getId())) {
+                hideActualCrystal(crystal);
+            }
+        }
+    }
+
+    private void expireSimulatedCrystals(long now) {
+        for (Map.Entry<BlockPos, Long> entry : simulatedCrystalTimes.entrySet()) {
+            if (now - entry.getValue() <= 100L) continue;
+            EndCrystalEntity crystal = simulatedCrystals.remove(entry.getKey());
+            simulatedCrystalTimes.remove(entry.getKey());
+            if (crystal != null) removeSimulatedCrystal(crystal);
+        }
+    }
+
+    private void removeSimulatedCrystal(EndCrystalEntity crystal) {
+        simulatedCrystalIds.remove(crystal.getId());
+        if (mc.world != null) mc.world.removeEntity(crystal.getId(), Entity.RemovalReason.DISCARDED);
+    }
+
+    private void clearSimulatedCrystalVisuals() {
+        if (mc.world != null) simulatedCrystals.values().forEach(this::removeSimulatedCrystal);
+        simulatedCrystals.clear();
+        simulatedCrystalTimes.clear();
+    }
+
+    private void clearSimulatedCrystals() {
+        clearSimulatedCrystalVisuals();
+        simulatedCrystalIds.clear();
+        overlapHiddenCrystals.forEach((id, hidden) -> {
+            if (mc.world != null && mc.world.getEntityById(id) == hidden.crystal()) {
+                hidden.crystal().setInvisible(hidden.wasInvisible());
+            }
+        });
+        overlapHiddenCrystals.clear();
+    }
+
+    private record HiddenCrystal(EndCrystalEntity crystal, boolean wasInvisible) { }
 
     private boolean shouldSwitchBack() {
         return autoSwitch.getValue().equalsIgnoreCase("Normal") && switchBack.getValue();

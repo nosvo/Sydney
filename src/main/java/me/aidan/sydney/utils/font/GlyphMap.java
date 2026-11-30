@@ -8,8 +8,6 @@ import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 
 import java.awt.*;
@@ -23,9 +21,7 @@ import java.util.List;
 
 @Getter
 public class GlyphMap {
-    private static final int MAX_MIP_LEVEL = 4;
     private static final int ALIGN = 4;
-    private static final float LOD_BIAS = -0.5f;
 
     private NativeImageBackedTexture texture;
 
@@ -38,16 +34,21 @@ public class GlyphMap {
 
     private final int padding;
     private final boolean smooth;
+    private final float softness;
+    private final float contrast;
+    private int softPadding;
     private final Char2ObjectArrayMap<Glyph> glyphs = new Char2ObjectArrayMap<>();
 
     boolean generated = false;
 
-    public GlyphMap(Font[] fonts, char include, char exclude, int padding, boolean smooth) {
+    public GlyphMap(Font[] fonts, char include, char exclude, int padding, boolean smooth, float softness, float contrast) {
         this.fonts = fonts;
         this.include = include;
         this.exclude = exclude;
         this.padding = padding;
         this.smooth = smooth;
+        this.softness = softness;
+        this.contrast = contrast;
     }
 
     public void generate() {
@@ -64,7 +65,9 @@ public class GlyphMap {
         int generatedChars = 0;
         int charNX = 0;
         int maxX = 0, maxY = 0;
-        int currentX = 0, currentY = 0;
+        softPadding = TextSoften.padFor(softness);
+        int glyphGap = Math.max(padding, softPadding * 2 + 1);
+        int currentX = softPadding, currentY = softPadding;
         int currentRowMaxY = 0;
 
         List<Glyph> glyphs = new ArrayList<>();
@@ -84,19 +87,19 @@ public class GlyphMap {
             maxY = Math.max(maxY, currentY + height);
 
             if (charNX >= charsVert) {
-                currentX = 0;
-                currentY += align(currentRowMaxY + padding);
+                currentX = softPadding;
+                currentY += align(currentRowMaxY + glyphGap);
                 charNX = 0;
                 currentRowMaxY = 0;
             }
 
             currentRowMaxY = Math.max(currentRowMaxY, height);
             glyphs.add(new Glyph(this, currentX, currentY, width, height, currentChar));
-            currentX += align(width + padding);
+            currentX += align(width + glyphGap);
             charNX++;
         }
 
-        BufferedImage bufferedImage = new BufferedImage(Math.max(maxX + padding, 1), Math.max(maxY + padding, 1), BufferedImage.TYPE_INT_ARGB);
+        BufferedImage bufferedImage = new BufferedImage(Math.max(maxX + softPadding, 1), Math.max(maxY + softPadding, 1), BufferedImage.TYPE_INT_ARGB);
         width = bufferedImage.getWidth();
         height = bufferedImage.getHeight();
 
@@ -106,8 +109,10 @@ public class GlyphMap {
         graphics.fillRect(0, 0, width, height);
         graphics.setColor(Color.WHITE);
 
+        graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        graphics.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
         graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
         for (Glyph glyph : glyphs) {
@@ -123,27 +128,47 @@ public class GlyphMap {
         IntBuffer backingBuffer = MemoryUtil.memIntBuffer(((NativeImageAccessor) (Object) image).getPointer(), width * height);
 
         int[] pixels = bufferedImage.getRGB(0, 0, width, height, null, 0, width);
-        for (int i = 0; i < pixels.length; i++) pixels[i] = (pixels[i] & 0xFF000000) | 0x00FFFFFF;
+        if (softness > 0.0f) {
+            float[] coverage = new float[pixels.length];
+            for (int i = 0; i < pixels.length; i++) coverage[i] = (pixels[i] >>> 24) / 255.0f;
+            coverage = TextSoften.blur(coverage, width, height, softness);
+            for (int i = 0; i < pixels.length; i++) {
+                int alpha = Math.min(255, Math.round(coverage[i] * 255.0f));
+                alpha = applyContrast(alpha);
+                pixels[i] = (alpha << 24) | 0x00FFFFFF;
+            }
+        } else {
+            for (int i = 0; i < pixels.length; i++) {
+                int alpha = pixels[i] >>> 24;
+                alpha = applyContrast(alpha);
+                pixels[i] = (alpha << 24) | 0x00FFFFFF;
+            }
+        }
         backingBuffer.put(pixels);
 
         NativeImageBackedTexture texture = new NativeImageBackedTexture(image);
         texture.upload();
 
-        if (smooth) {
-            GlStateManager._bindTexture(texture.getGlId());
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, MAX_MIP_LEVEL);
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LOD, MAX_MIP_LEVEL);
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-            GL11.glTexParameterf(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_LOD_BIAS, LOD_BIAS);
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-            GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
-        }
+        // Glyph atlases are rendered at their intended size (or supersampled for
+        // transformed text). Mipmaps blend glyph coverage across levels and make
+        // small text and its shadow look soft, so sample the base atlas directly.
+        GlStateManager._bindTexture(texture.getGlId());
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
 
         this.texture = texture;
 
         generated = true;
+    }
+
+    private int applyContrast(int alpha) {
+        // Zero disables the curve; pow(0, 0) would otherwise turn transparent
+        // atlas pixels opaque and create large rectangular glyph artifacts.
+        if (contrast <= 0.0f || contrast == 1.0f) return alpha;
+        return Math.min(255, Math.round((float) Math.pow(alpha / 255.0, contrast) * 255.0f));
     }
 
     public Glyph getGlyph(char character) {

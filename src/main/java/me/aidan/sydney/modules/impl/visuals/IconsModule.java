@@ -40,14 +40,12 @@ import java.util.Map;
 
 @RegisterModule(name = "Icons", description = "Renders icons for specific events.", category = Module.Category.VISUALS)
 public class IconsModule extends Module {
-    public CategorySetting chorusCategory = new CategorySetting("Chorus", "The category for chorus icons.");
-    public BooleanSetting chorus = new BooleanSetting("Chorus", "Enabled", "Renders an icon for chorus positions.", new CategorySetting.Visibility(chorusCategory), true);
-    public ColorSetting chorusColor = new ColorSetting("ChorusColor", "Color", "The color for the chorus icons.", new CategorySetting.Visibility(chorusCategory), new ColorSetting.Color(new Color(192, 147, 212), false, false));
-    public NumberSetting duration = new NumberSetting("Duration", "The duration of icon renders.", new CategorySetting.Visibility(chorusCategory), 1500, 0, 5000);
+    public CategorySetting chorus = new CategorySetting("Chorus", "Renders icons for chorus positions.", true);
+    public ColorSetting chorusColor = new ColorSetting("ChorusColor", "Color", "The color for the chorus icons.", new CategorySetting.Visibility(chorus), new ColorSetting.Color(new Color(192, 147, 212), false, false));
+    public NumberSetting duration = new NumberSetting("Duration", "The duration of icon renders.", new CategorySetting.Visibility(chorus), 1500, 0, 5000);
 
-    public CategorySetting pearlsCategory = new CategorySetting("Pearls", "The category for pearl icons.");
-    public BooleanSetting pearls = new BooleanSetting("Pearls", "Enabled", "Renders an icon for pearl positions.", new CategorySetting.Visibility(pearlsCategory), true);
-    public ColorSetting pearlsColor = new ColorSetting("PearlsColor", "Color", "The color for the pearl icons.", new CategorySetting.Visibility(pearlsCategory), new ColorSetting.Color(new Color(30, 131, 89), false, false));
+    public CategorySetting pearls = new CategorySetting("Pearls", "Renders icons for pearl positions.", true);
+    public ColorSetting pearlsColor = new ColorSetting("PearlsColor", "Color", "The color for the pearl icons.", new CategorySetting.Visibility(pearls), new ColorSetting.Color(new Color(30, 131, 89), false, false));
 
     public NumberSetting scale = new NumberSetting("Scale", "The scaling that will be applied to the text ESP rendering.", 40, 10, 50);
 

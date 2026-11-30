@@ -42,6 +42,8 @@ public class FontRenderer implements Closeable, IMinecraft {
     private Font[] sharpBoldFonts;
 
     private final float size;
+    private final float softness;
+    private final float contrast;
     private final int charsPerPage;
     private final int padding;
 
@@ -52,17 +54,25 @@ public class FontRenderer implements Closeable, IMinecraft {
     private final ReentrantReadWriteLock LOCK = new ReentrantReadWriteLock();
 
     public FontRenderer(Font[] fonts, float size) {
-        this(fonts, size, 256, 5);
+        this(fonts, size, 256, 5, 0.0f, 0.0f);
     }
 
     public FontRenderer(Font[] fonts, float size, int charactersPerPage, int paddingBetweenCharacters) {
+        this(fonts, size, charactersPerPage, paddingBetweenCharacters, 0.0f, 0.0f);
+    }
+
+    public FontRenderer(Font[] fonts, float size, int charactersPerPage, int paddingBetweenCharacters, float softness, float contrast) {
         Preconditions.checkArgument(size > 0, "size <= 0");
         Preconditions.checkArgument(fonts.length > 0, "fonts.length <= 0");
         Preconditions.checkArgument(charactersPerPage > 4, "Unreasonable charactersPerPage count");
         Preconditions.checkArgument(paddingBetweenCharacters > 0, "paddingBetweenCharacters <= 0");
+        Preconditions.checkArgument(softness >= 0.0f && Float.isFinite(softness), "softness must be finite and non-negative");
+        Preconditions.checkArgument(contrast >= 0.0f && Float.isFinite(contrast), "contrast must be finite and non-negative");
 
         this.baseFonts = fonts;
         this.size = size;
+        this.softness = softness;
+        this.contrast = contrast;
         this.charsPerPage = charactersPerPage;
         this.padding = paddingBetweenCharacters;
 
@@ -136,10 +146,12 @@ public class FontRenderer implements Closeable, IMinecraft {
                         Glyph sharp = world ? locateSharpGlyph(character, bold) : null;
 
                         Glyph source = sharp != null ? sharp : glyph;
-                        float drawWidth = sharp != null ? sharp.width() / (float) QUALITY : glyph.width();
-                        float drawHeight = sharp != null ? sharp.height() / (float) QUALITY : glyph.height();
+                        float textureScale = sharp != null ? QUALITY : 1.0f;
+                        int softPadding = source.parent().getSoftPadding();
+                        float drawWidth = (source.width() + softPadding * 2.0f) / textureScale;
+                        float drawHeight = (source.height() + softPadding * 2.0f) / textureScale;
 
-                        glyphPages.computeIfAbsent(source.parent().getTexture().getGlId(), integer -> new ObjectArrayList<>()).add(new DrawEntry(currentX[0], 0, currentRed, currentGreen, currentBlue, source, drawWidth, drawHeight));
+                        glyphPages.computeIfAbsent(source.parent().getTexture().getGlId(), integer -> new ObjectArrayList<>()).add(new DrawEntry(currentX[0] - softPadding / textureScale, -softPadding / textureScale, currentRed, currentGreen, currentBlue, source, drawWidth, drawHeight));
                     }
 
                     currentX[0] += glyph.width();
@@ -159,10 +171,11 @@ public class FontRenderer implements Closeable, IMinecraft {
                     Glyph glyph = object.toDraw;
                     GlyphMap parent = glyph.parent();
 
-                    float u1 = (float) glyph.u() / parent.getWidth();
-                    float v1 = (float) glyph.v() / parent.getHeight();
-                    float u2 = (float) (glyph.u() + glyph.width()) / parent.getWidth();
-                    float v2 = (float) (glyph.v() + glyph.height()) / parent.getHeight();
+                    int softPadding = parent.getSoftPadding();
+                    float u1 = (float) (glyph.u() - softPadding) / parent.getWidth();
+                    float v1 = (float) (glyph.v() - softPadding) / parent.getHeight();
+                    float u2 = (float) (glyph.u() + glyph.width() + softPadding) / parent.getWidth();
+                    float v2 = (float) (glyph.v() + glyph.height() + softPadding) / parent.getHeight();
 
                     buffer.vertex(matrix4f, object.atX + 0, object.atY + object.drawHeight, 0).texture(u1, v2).color(object.r, object.g, object.b, alpha);
                     buffer.vertex(matrix4f, object.atX + object.drawWidth, object.atY + object.drawHeight, 0).texture(u2, v2).color(object.r, object.g, object.b, alpha);
@@ -300,7 +313,8 @@ public class FontRenderer implements Closeable, IMinecraft {
         }
 
         int base = charsPerPage * (int) Math.floor((double) glyph / (double) charsPerPage);
-        GlyphMap map = new GlyphMap(source, (char) base, (char) (base + charsPerPage), smooth ? padding * QUALITY : padding, smooth);
+        float mapSoftness = this.softness * (smooth ? QUALITY : 1.0f);
+        GlyphMap map = new GlyphMap(source, (char) base, (char) (base + charsPerPage), smooth ? padding * QUALITY : padding, smooth, mapSoftness, this.contrast);
         LOCK.writeLock().lock();
 
         try {
