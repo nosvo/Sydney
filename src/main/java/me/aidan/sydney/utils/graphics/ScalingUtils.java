@@ -18,6 +18,10 @@ public class ScalingUtils implements IMinecraft {
         if (value > 1.0f && value < 179.0f) fov = value;
     }
 
+    public static float getFov() {
+        return fov;
+    }
+
     public static float getScaling(Vec3d position, boolean dynamic) {
         if (!dynamic) return BASE_SCALE;
 

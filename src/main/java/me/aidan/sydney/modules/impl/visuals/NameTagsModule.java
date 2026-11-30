@@ -16,6 +16,7 @@ import me.aidan.sydney.modules.impl.miscellaneous.fakeplayer.FakePlayerModule;
 import me.aidan.sydney.settings.impl.BooleanSetting;
 import me.aidan.sydney.settings.impl.ColorSetting;
 import me.aidan.sydney.settings.impl.ModeSetting;
+import me.aidan.sydney.settings.impl.NumberSetting;
 import me.aidan.sydney.utils.color.ColorUtils;
 import me.aidan.sydney.utils.graphics.Renderer2D;
 import me.aidan.sydney.utils.graphics.Renderer3D;
@@ -62,6 +63,7 @@ public class NameTagsModule extends Module {
     public BooleanSetting itemName = new BooleanSetting("ItemName", "Renders the name of the item that the player is currently holding.", true);
 
     public BooleanSetting dynamic = new BooleanSetting("Dynamic", "Scales the nametags with distance so they stay readable from afar.", true);
+    public NumberSetting scale = new NumberSetting("Scale", "The size of the nametags.", 1.0f, 0.25f, 2.0f);
     public ModeSetting border = new ModeSetting("Border", "The border that will surround the text.", "Both", new String[]{"None", "Fill", "Outline", "Both"});
     public ColorSetting fillColor = new ColorSetting("FillColor", "The color that will be used for the fill rendering.", new ModeSetting.Visibility(border, "Fill", "Both"), new ColorSetting.Color(new Color(0, 0, 0, 100), false, false));
     public ColorSetting outlineColor = new ColorSetting("OutlineColor", "The color that will be used for the outline rendering.", new ModeSetting.Visibility(border, "Outline", "Both"), new ColorSetting.Color(new Color(0, 0, 0, 100), false, false));
@@ -83,8 +85,34 @@ public class NameTagsModule extends Module {
             double y = MathHelper.lerp(event.getTickDelta(), player.lastRenderY, player.getY()) + (player.isSneaking() ? 1.9f : 2.1f);
             double z = MathHelper.lerp(event.getTickDelta(), player.lastRenderZ, player.getZ());
 
+            ESPModule espModule = Sydney.MODULE_MANAGER.getModule(ESPModule.class);
+            if (espModule.isToggled()) {
+                float[] bounds = espModule.getFrameBounds(player, event.getTickDelta());
+                if (bounds != null) {
+                    float screenWidth = mc.getWindow().getScaledWidth();
+                    double targetX = MathHelper.clamp((bounds[0] + bounds[2]) / 2.0, 2.0, screenWidth - 2.0);
+                    double targetY = Math.max(bounds[1] - 2.0f, 2.0f);
+
+                    for (int iteration = 0; iteration < 4; iteration++) {
+                        Vec3d screen = Renderer2D.project(new Vec3d(x, y, z));
+                        if (screen == null) break;
+
+                        double offsetX = targetX - screen.x;
+                        double offsetY = targetY - screen.y;
+                        if (Math.abs(offsetX) < 0.5 && Math.abs(offsetY) < 0.5) break;
+
+                        Vec3d delta = getScreenOffset(new Vec3d(x, y, z), offsetX, offsetY);
+                        if (delta == null) break;
+
+                        x += delta.x;
+                        y += delta.y;
+                        z += delta.z;
+                    }
+                }
+            }
+
             Vec3d vec3d = new Vec3d(x - mc.getEntityRenderDispatcher().camera.getPos().x, y - mc.getEntityRenderDispatcher().camera.getPos().y, z - mc.getEntityRenderDispatcher().camera.getPos().z);
-            float scaling = ScalingUtils.getScaling(new Vec3d(x, y, z), dynamic.getValue());
+            float scaling = ScalingUtils.getScaling(new Vec3d(x, y, z), dynamic.getValue()) * scale.getValue().floatValue();
 
             matrices.push();
             matrices.translate(vec3d.x, vec3d.y, vec3d.z);
@@ -242,6 +270,32 @@ public class NameTagsModule extends Module {
 
             matrices.pop();
         }
+    }
+
+    private Vec3d getScreenOffset(Vec3d position, double screenX, double screenY) {
+        final double epsilon = 0.1;
+
+        Vec3d origin = Renderer2D.project(position);
+        Vec3d alongX = Renderer2D.project(position.add(epsilon, 0, 0));
+        Vec3d alongY = Renderer2D.project(position.add(0, epsilon, 0));
+        Vec3d alongZ = Renderer2D.project(position.add(0, 0, epsilon));
+        if (origin == null || alongX == null || alongY == null || alongZ == null) return null;
+
+        double ax = (alongX.x - origin.x) / epsilon, ay = (alongX.y - origin.y) / epsilon;
+        double bx = (alongY.x - origin.x) / epsilon, by = (alongY.y - origin.y) / epsilon;
+        double cx = (alongZ.x - origin.x) / epsilon, cy = (alongZ.y - origin.y) / epsilon;
+
+        double m00 = ax * ax + bx * bx + cx * cx;
+        double m01 = ax * ay + bx * by + cx * cy;
+        double m11 = ay * ay + by * by + cy * cy;
+
+        double determinant = m00 * m11 - m01 * m01;
+        if (Math.abs(determinant) < 1.0e-9) return null;
+
+        double su = (m11 * screenX - m01 * screenY) / determinant;
+        double sv = (m00 * screenY - m01 * screenX) / determinant;
+
+        return new Vec3d(ax * su + ay * sv, bx * su + by * sv, cx * su + cy * sv);
     }
 
     private ItemStack getItem(PlayerEntity player, int index) {

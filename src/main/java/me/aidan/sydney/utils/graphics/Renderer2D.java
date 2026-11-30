@@ -7,9 +7,9 @@ import net.minecraft.client.gl.ShaderProgramKeys;
 import net.minecraft.client.render.*;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
+import me.aidan.sydney.utils.graphics.ScalingUtils;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 
@@ -19,6 +19,7 @@ public class Renderer2D implements IMinecraft {
     public static final Matrix4f LAST_PROJECTION_MATRIX = new Matrix4f();
     public static final Matrix4f LAST_MODEL_MATRIX = new Matrix4f();
     public static final Matrix4f LAST_WORLD_MATRIX = new Matrix4f();
+    public static final Matrix4f LAST_VIEW_MATRIX = new Matrix4f();
 
     private static final float OUTLINE_PIXELS = 1.0f;
     private static final float OUTLINE_FALLBACK_THICKNESS = 0.25f;
@@ -238,17 +239,15 @@ public class Renderer2D implements IMinecraft {
 
     public static Vec3d project(Vec3d vec3d) {
         Vec3d camera = mc.getEntityRenderDispatcher().camera.getPos();
-        int[] viewport = new int[4];
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+        float width = mc.getWindow().getScaledWidth();
+        float height = mc.getWindow().getScaledHeight();
 
-        Vector3f target = new Vector3f();
-        Vector4f transform = new Vector4f((float) (vec3d.x - camera.x), (float) (vec3d.y - camera.y), (float) (vec3d.z - camera.z), 1.0f).mul(LAST_WORLD_MATRIX);
+        Matrix4f projection = new Matrix4f().setPerspective((float) Math.toRadians(ScalingUtils.getFov()), width / height, 0.05f, 1024.0f);
+        Vector4f point = new Vector4f((float) (vec3d.x - camera.x), (float) (vec3d.y - camera.y), (float) (vec3d.z - camera.z), 1.0f);
+        projection.mul(LAST_VIEW_MATRIX).transform(point);
 
-        Matrix4f matrixProj = new Matrix4f(LAST_PROJECTION_MATRIX);
-        Matrix4f matrixModel = new Matrix4f(LAST_MODEL_MATRIX);
+        if (point.w <= 0.0001f) return null;
 
-        matrixProj.mul(matrixModel).project(transform.x(), transform.y(), transform.z(), viewport, target);
-
-        return new Vec3d(target.x / mc.getWindow().getScaleFactor(), (mc.getWindow().getHeight() - target.y) / mc.getWindow().getScaleFactor(), target.z);
+        return new Vec3d((point.x / point.w + 1.0f) * 0.5f * width, (1.0f - point.y / point.w) * 0.5f * height, point.z / point.w);
     }
 }

@@ -56,6 +56,8 @@ public abstract class GameRendererMixin {
         RenderSystem.getModelViewStack().mul(matrix4f3);
         RenderSystem.getModelViewStack().mul(matrixStack.peek().getPositionMatrix().invert());
 
+        Renderer2D.LAST_VIEW_MATRIX.set(new Matrix4f(RenderSystem.getModelViewMatrix()).mul(matrixStack.peek().getPositionMatrix()));
+
         Sydney.EVENT_HANDLER.post(new RenderWorldEvent(matrixStack, tickDelta));
 
         Renderer3D.draw(Renderer3D.QUADS, Renderer3D.DEBUG_LINES, false);
