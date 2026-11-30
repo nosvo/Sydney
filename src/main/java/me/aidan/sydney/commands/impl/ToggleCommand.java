@@ -6,6 +6,7 @@ import me.aidan.sydney.commands.RegisterCommand;
 import me.aidan.sydney.modules.Module;
 import me.aidan.sydney.settings.Setting;
 import me.aidan.sydney.settings.impl.BooleanSetting;
+import me.aidan.sydney.settings.impl.CategorySetting;
 import me.aidan.sydney.utils.chat.ChatUtils;
 import net.minecraft.util.Formatting;
 
@@ -37,13 +38,19 @@ public class ToggleCommand extends Command {
                     return;
                 }
 
-                if (!(setting instanceof BooleanSetting booleanSetting)) {
-                    Sydney.CHAT_MANAGER.tagged("This command only works for " + ChatUtils.getPrimary() + "boolean" + ChatUtils.getSecondary() + " settings.", getTag(), getName());
+                boolean enabled;
+                if (setting instanceof BooleanSetting booleanSetting) {
+                    booleanSetting.setValue(!booleanSetting.getValue());
+                    enabled = booleanSetting.getValue();
+                } else if (setting instanceof CategorySetting categorySetting && categorySetting.isToggleable()) {
+                    categorySetting.setValue(!categorySetting.getValue());
+                    enabled = categorySetting.getValue();
+                } else {
+                    Sydney.CHAT_MANAGER.tagged("This command only works for toggleable settings.", getTag(), getName());
                     return;
                 }
 
-                booleanSetting.setValue(!booleanSetting.getValue());
-                Sydney.CHAT_MANAGER.tagged(ChatUtils.getPrimary() + setting.getName() + ChatUtils.getSecondary() + " has been toggled " + (booleanSetting.getValue() ? Formatting.GREEN + "on" : Formatting.RED + "off") + ChatUtils.getSecondary() + " for " + ChatUtils.getPrimary() + module.getName() + ChatUtils.getSecondary() + ".", getTag(), getName() + "-cmd-" + module.getName() + "-" + setting.getName() );
+                Sydney.CHAT_MANAGER.tagged(ChatUtils.getPrimary() + setting.getName() + ChatUtils.getSecondary() + " has been toggled " + (enabled ? Formatting.GREEN + "on" : Formatting.RED + "off") + ChatUtils.getSecondary() + " for " + ChatUtils.getPrimary() + module.getName() + ChatUtils.getSecondary() + ".", getTag(), getName() + "-cmd-" + module.getName() + "-" + setting.getName() );
 
             }
         } else {

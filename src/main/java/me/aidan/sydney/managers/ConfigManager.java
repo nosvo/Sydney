@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 import me.aidan.sydney.Sydney;
 import me.aidan.sydney.modules.Module;
+import me.aidan.sydney.modules.impl.movement.ScaffoldModule;
 import me.aidan.sydney.settings.Setting;
 import me.aidan.sydney.settings.impl.*;
 import me.aidan.sydney.utils.minecraft.IdentifierUtils;
@@ -204,6 +205,7 @@ public class ConfigManager {
 
             if (!moduleObject.has("Settings")){
                 module.resetValues();
+                loadScaffoldWhitelist(module, moduleObject, null);
                 continue;
             }
 
@@ -213,6 +215,7 @@ public class ConfigManager {
                 JsonElement valueObject = settingsObject.get(uncastedSetting.getName());
                 if (valueObject == null || !valueObject.isJsonPrimitive()) {
                     switch (uncastedSetting) {
+                        case CategorySetting setting -> setting.resetValue();
                         case BooleanSetting setting -> setting.resetValue();
                         case NumberSetting setting -> setting.resetValue();
                         case ModeSetting setting -> setting.resetValue();
@@ -227,6 +230,9 @@ public class ConfigManager {
                 }
 
                 switch (uncastedSetting) {
+                    case CategorySetting setting -> {
+                        if (setting.isToggleable()) setting.setValue(valueObject.getAsBoolean());
+                    }
                     case BooleanSetting setting -> setting.setValue(valueObject.getAsBoolean());
                     case NumberSetting setting -> setting.setValue(valueObject.getAsNumber());
                     case ModeSetting setting -> setting.setValue(valueObject.getAsString());
@@ -263,6 +269,8 @@ public class ConfigManager {
                     default -> {}
                 }
             }
+
+            loadScaffoldWhitelist(module, moduleObject, settingsObject);
         }
 
         this.currentConfig = config;
@@ -282,6 +290,9 @@ public class ConfigManager {
             JsonObject settingsObject = new JsonObject();
             for (Setting uncastedSetting : module.getSettings()) {
                 switch (uncastedSetting) {
+                    case CategorySetting setting -> {
+                        if (setting.isToggleable()) settingsObject.add(setting.getName(), new JsonPrimitive(setting.getValue()));
+                    }
                     case BooleanSetting setting -> settingsObject.add(setting.getName(), new JsonPrimitive(setting.getValue()));
                     case NumberSetting setting -> settingsObject.add(setting.getName(), new JsonPrimitive(setting.getValue()));
                     case ModeSetting setting -> settingsObject.add(setting.getName(), new JsonPrimitive(setting.getValue()));
@@ -297,6 +308,10 @@ public class ConfigManager {
                 }
             }
 
+            if (module instanceof ScaffoldModule scaffold) {
+                moduleObject.add("BlockWhitelist", new JsonPrimitive(String.join(",", scaffold.getWhitelistIds())));
+            }
+
             moduleObject.add("Settings", settingsObject);
             modulesObject.add(module.getName(), moduleObject);
         }
@@ -307,5 +322,19 @@ public class ConfigManager {
         writer.write(new GsonBuilder().setPrettyPrinting().create().toJson(JsonParser.parseString(configObject.toString())));
 
         this.currentConfig = config;
+    }
+
+    private void loadScaffoldWhitelist(Module module, JsonObject moduleObject, JsonObject settingsObject) {
+        if (!(module instanceof ScaffoldModule scaffold)) return;
+
+        JsonElement whitelist = moduleObject.get("BlockWhitelist");
+        if (whitelist == null && settingsObject != null) {
+            // Accept the temporary setting name and the original Blocks name when loading older configs.
+            whitelist = settingsObject.has("Whitelist") ? settingsObject.get("Whitelist") : settingsObject.get("Blocks");
+        }
+        if (whitelist == null || !whitelist.isJsonPrimitive()) return;
+
+        String value = whitelist.getAsString();
+        scaffold.setWhitelistIds(value.isBlank() ? List.of() : List.of(value.split(",")));
     }
 }

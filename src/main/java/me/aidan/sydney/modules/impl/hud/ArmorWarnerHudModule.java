@@ -15,10 +15,9 @@ import java.util.List;
 import java.util.Set;
 
 public class ArmorWarnerHudModule extends HudElement {
-    public CategorySetting armorWarnerCategory = new CategorySetting("Armor Warner", "The settings for the warning that appears when your armor is about to break.");
-    public BooleanSetting armorWarner = new BooleanSetting("ArmorWarner", "Enabled", "Renders a warning at the top center of the screen whenever an armor piece is critically low on durability.", new CategorySetting.Visibility(armorWarnerCategory), true);
-    public NumberSetting armorWarnerThreshold = new NumberSetting("ArmorWarnerThreshold", "Threshold", "The durability percentage at or below which an armor piece is considered critical.", new CategorySetting.Visibility(armorWarnerCategory), 15, 1, 100);
-    public BooleanSetting armorWarnerPing = new BooleanSetting("ArmorWarnerPing", "Ping", "Plays the arrow hit sound whenever a new warning appears.", new CategorySetting.Visibility(armorWarnerCategory), true);
+    public CategorySetting armorWarner = new CategorySetting("ArmorWarner", "Armor Warner", "Shows a warning when armor durability is critical.", true);
+    public NumberSetting armorWarnerThreshold = new NumberSetting("ArmorWarnerThreshold", "Threshold", "The durability percentage at or below which an armor piece is considered critical.", new CategorySetting.Visibility(armorWarner), 15, 1, 100);
+    public BooleanSetting armorWarnerPing = new BooleanSetting("ArmorWarnerPing", "Ping", "Plays the arrow hit sound whenever a new warning appears.", new CategorySetting.Visibility(armorWarner), true);
 
     private List<WarningEntry> armorWarnings = new ArrayList<>();
     private Set<String> warnedPieces = new HashSet<>();

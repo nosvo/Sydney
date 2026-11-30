@@ -1,5 +1,6 @@
 package me.aidan.sydney.managers;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import me.aidan.sydney.Sydney;
@@ -24,7 +25,8 @@ public class WorldManager implements IMinecraft {
     @Getter private final Map<UUID, Integer> poppedTotems = new ConcurrentHashMap<>();
     private final List<UUID> deadPlayers = new ArrayList<>();
 
-    @Getter @Setter private float timerMultiplier = 1.0f;
+    @Getter(AccessLevel.NONE) @Setter(AccessLevel.NONE) private float timerMultiplier = 1.0f;
+    private final Map<Object, Float> timerRequests = new IdentityHashMap<>();
 
     @Getter private final Timer placeTimer = new Timer();
 
@@ -57,6 +59,24 @@ public class WorldManager implements IMinecraft {
             if (Math.sqrt(origin.getSquaredDistance(position)) > currentDistance) INDICES[currentDistance++] = i;
             SPHERE[i++] = position;
         }
+    }
+
+    public void setTimerMultiplier(float timerMultiplier) {
+        this.timerMultiplier = timerMultiplier;
+    }
+
+    public void requestTimerMultiplier(Object owner, float multiplier) {
+        timerRequests.put(owner, multiplier);
+    }
+
+    public void releaseTimerMultiplier(Object owner) {
+        timerRequests.remove(owner);
+    }
+
+    public float getTimerMultiplier() {
+        if (timerRequests.isEmpty()) return timerMultiplier;
+        float requested = timerRequests.values().stream().max(Float::compare).orElse(timerMultiplier);
+        return Math.max(timerMultiplier, requested);
     }
 
     @SubscribeEvent

@@ -122,6 +122,7 @@ public abstract class Module implements IMinecraft {
 
     public void resetValues() {
         for (Setting uncastedSetting : settings) {
+            if (uncastedSetting instanceof CategorySetting setting) setting.resetValue();
             if (uncastedSetting instanceof BooleanSetting setting) setting.resetValue();
             if (uncastedSetting instanceof NumberSetting setting) setting.resetValue();
             if (uncastedSetting instanceof ModeSetting setting) setting.resetValue();
@@ -133,7 +134,11 @@ public abstract class Module implements IMinecraft {
     }
 
     public Setting getSetting(String name) {
-        return settings.stream().filter(s -> s.getName().equalsIgnoreCase(name) && !(s instanceof CategorySetting)).findFirst().orElse(null);
+        return settings.stream()
+                .filter(s -> s.getName().equalsIgnoreCase(name))
+                .filter(s -> !(s instanceof CategorySetting category) || category.isToggleable())
+                .findFirst()
+                .orElse(null);
     }
 
     @Getter

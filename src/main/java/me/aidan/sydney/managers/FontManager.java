@@ -130,7 +130,9 @@ public class FontManager implements IMinecraft {
         if (Sydney.MODULE_MANAGER.getModule(FontModule.class).shadowMode.getValue().equalsIgnoreCase("None")) {
             return 0.0f;
         } else if (Sydney.MODULE_MANAGER.getModule(FontModule.class).shadowMode.getValue().equalsIgnoreCase("Custom")) {
-            return Sydney.MODULE_MANAGER.getModule(FontModule.class).shadowOffset.getValue().floatValue();
+            // Half-pixel shadow offsets are interpolated by the glyph texture and
+            // read as a blurred shadow. Keep custom offsets on the pixel grid.
+            return Math.round(Sydney.MODULE_MANAGER.getModule(FontModule.class).shadowOffset.getValue().floatValue());
         } else {
             return 1.0f;
         }
