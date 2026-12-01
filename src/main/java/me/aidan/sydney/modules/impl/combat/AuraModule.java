@@ -32,8 +32,8 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
-@RegisterModule(name = "KillAura", description = "Automatically attacks entities if they meet specified requirements.", category = Module.Category.COMBAT)
-public class KillAuraModule extends Module {
+@RegisterModule(name = "Aura", description = "Automatically attacks entities if they meet specified requirements.", category = Module.Category.COMBAT)
+public class AuraModule extends Module {
     public ModeSetting autoSwitch = new ModeSetting("Switch", "The mode that will be used for automatically switching to a weapon.", "Require", new String[]{"None", "Normal", "Require"});
     public ModeSetting hitDelay = new ModeSetting("HitDelay", "The delay that will have to be waited out between attacks.", "Vanilla", new String[]{"None", "Vanilla", "Custom"});
     public NumberSetting speed = new NumberSetting("Speed", "The speed at which the target will be attacked.", new ModeSetting.Visibility(hitDelay, "Custom"), 20.0f, 0.1f, 20.0f);

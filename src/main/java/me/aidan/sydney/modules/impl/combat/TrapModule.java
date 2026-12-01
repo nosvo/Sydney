@@ -22,8 +22,8 @@ import net.minecraft.util.math.*;
 import java.util.ArrayList;
 import java.util.List;
 
-@RegisterModule(name = "AutoTrap", description = "Automatically places blocks around you to prevent other people from getting inside your hole.", category = Module.Category.COMBAT)
-public class AutoTrapModule extends Module {
+@RegisterModule(name = "Trap", description = "Automatically places blocks around you to prevent other people from getting inside your hole.", category = Module.Category.COMBAT)
+public class TrapModule extends Module {
     private final Settings settings = Settings.create();
 
     public ModeSetting mode = new ModeSetting("Mode", "The offsets that will be used when trapping.", "Full", new String[]{"Partial", "Full"});

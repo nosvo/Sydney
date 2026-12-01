@@ -76,7 +76,6 @@ public class WhitelistButton extends Button {
         scrollOffset += (targetScrollOffset - scrollOffset) * 0.5f;
 
         Renderer2D.renderQuad(context.getMatrices(), getX() + getPadding() + 1, getY(), getX() + getWidth() - getPadding() - 1, getY() + 13 - 1, ClickGuiScreen.getButtonColor(getY(), 100));
-        Renderer2D.renderQuad(context.getMatrices(), getX() + getPadding() + 1, getY(), getX() + getPadding() + 2, getY() + getHeight() - 1, ClickGuiScreen.getButtonColor(getY(), 30));
 
         Sydney.FONT_MANAGER.drawTextWithShadow(context, setting.getTag(), getX() + getTextPadding() + 1, getY() + 2, Color.WHITE);
         Sydney.FONT_MANAGER.drawTextWithShadow(context, Formatting.GRAY + "" + setting.getWhitelist().size(), getX() + getWidth() - getTextPadding() - 1 - Sydney.FONT_MANAGER.getWidth(setting.getWhitelist().size() + ""), getY() + 2, Color.WHITE);

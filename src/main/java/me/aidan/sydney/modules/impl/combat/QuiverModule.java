@@ -16,8 +16,8 @@ import net.minecraft.item.TippedArrowItem;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 //BEWARE: CHINESE CODE AHEAD
-@RegisterModule(name = "SelfBow", description = "Automatically shoots arrows at you in order to give yourself potion effects.", category = Module.Category.COMBAT)
-public class SelfBowModule extends Module {
+@RegisterModule(name = "Quiver", description = "Automatically shoots arrows at you in order to give yourself potion effects.", category = Module.Category.COMBAT)
+public class QuiverModule extends Module {
     public BooleanSetting manual = new BooleanSetting("Manual", "Whether or not to do the self bow manually.", false);
     public ModeSetting autoSwitch = new ModeSetting("Switch", "The mode that will be used for switching slots.", "Normal", new String[]{"None", "Normal"});
     public NumberSetting chargeTime = new NumberSetting("ChargeTime", "The amount of ticks that the module will be charging the bow for.", 4, 0, 20);

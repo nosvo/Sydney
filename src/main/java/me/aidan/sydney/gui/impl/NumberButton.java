@@ -60,7 +60,6 @@ public class NumberButton extends Button {
         }
 
         Renderer2D.renderQuad(context.getMatrices(), getX() + getPadding() + 1, getY(), getX() + getPadding() + 1 + (float) slider, getY() + getHeight() - 1, ClickGuiScreen.getButtonColor(getY(), 100));
-        Renderer2D.renderQuad(context.getMatrices(), getX() + getPadding() + 1, getY(), getX() + getPadding() + 2, getY() + getHeight() - 1, ClickGuiScreen.getButtonColor(getY(), 255));
 
         Sydney.FONT_MANAGER.drawTextWithShadow(context, listening ? (currentString + (selecting ? "" : Sydney.CLICK_GUI.isShowLine() ? "|" : "")) : setting.getTag(), getX() + getTextPadding() + 1, getY() + 2, Color.WHITE);
         if(!listening) Sydney.FONT_MANAGER.drawTextWithShadow(context, Formatting.GRAY + "" + setting.getValue(), getX()+ getWidth() - getTextPadding() - 1 - Sydney.FONT_MANAGER.getWidth(setting.getValue() + ""), getY() + 2, Color.WHITE);

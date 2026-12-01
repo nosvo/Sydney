@@ -6,7 +6,7 @@ import me.aidan.sydney.events.impl.ClientConnectEvent;
 import me.aidan.sydney.events.impl.PlayerDeathEvent;
 import me.aidan.sydney.events.impl.TargetDeathEvent;
 import me.aidan.sydney.events.impl.TickEvent;
-import me.aidan.sydney.modules.impl.combat.KillAuraModule;
+import me.aidan.sydney.modules.impl.combat.AuraModule;
 import me.aidan.sydney.modules.impl.combat.AutoCrystalModule;
 import me.aidan.sydney.utils.IMinecraft;
 import net.minecraft.entity.Entity;
@@ -31,7 +31,7 @@ public class TargetManager implements IMinecraft {
         if(mc.player == null || mc.world == null) return;
 
         PlayerEntity caTarget = Sydney.MODULE_MANAGER.getModule(AutoCrystalModule.class).getTarget();
-        Entity kaTarget = Sydney.MODULE_MANAGER.getModule(KillAuraModule.class).target;
+        Entity kaTarget = Sydney.MODULE_MANAGER.getModule(AuraModule.class).target;
 
         synchronized (targets) {
             targets.removeIf(t -> System.currentTimeMillis() - t.time > 15000); // Remove targets if 15 seconds since last time they were targeted has passed

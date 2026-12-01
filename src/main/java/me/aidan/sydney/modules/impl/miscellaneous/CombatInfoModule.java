@@ -6,7 +6,7 @@ import me.aidan.sydney.events.impl.RenderOverlayEvent;
 import me.aidan.sydney.modules.Module;
 import me.aidan.sydney.modules.RegisterModule;
 import me.aidan.sydney.modules.impl.combat.AutoCrystalModule;
-import me.aidan.sydney.modules.impl.combat.KillAuraModule;
+import me.aidan.sydney.modules.impl.combat.AuraModule;
 import me.aidan.sydney.modules.impl.client.HUDModule;
 import me.aidan.sydney.settings.impl.BooleanSetting;
 import me.aidan.sydney.settings.impl.StringSetting;
@@ -30,7 +30,7 @@ public class CombatInfoModule extends Module {
 
         List<InfoEntry> entries = new ArrayList<>();
         AutoCrystalModule ca = Sydney.MODULE_MANAGER.getModule(AutoCrystalModule.class);
-        KillAuraModule ka = Sydney.MODULE_MANAGER.getModule(KillAuraModule.class);
+        AuraModule ka = Sydney.MODULE_MANAGER.getModule(AuraModule.class);
         int y = mc.getWindow().getScaledHeight() / 2, totems = mc.player.getInventory().count(Items.TOTEM_OF_UNDYING);
 
         entries.add(new InfoEntry(watermark.getValue() + (version.getValue() ? " " + Sydney.MOD_VERSION : ""), null));

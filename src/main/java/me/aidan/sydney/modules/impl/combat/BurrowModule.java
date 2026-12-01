@@ -24,8 +24,8 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 
-@RegisterModule(name = "SelfFill", description = "Automatically places a block in the spot that you were previously in.", category = Module.Category.COMBAT)
-public class SelfFillModule extends Module {
+@RegisterModule(name = "Burrow", description = "Automatically places a block in the spot that you were previously in.", category = Module.Category.COMBAT)
+public class BurrowModule extends Module {
     private final Settings settings = Settings.create();
 
     public ModeSetting jumpMode = new ModeSetting("JumpMode", "The mode that will be used for jumping.", "Normal", new String[]{"Normal", "Packet"});

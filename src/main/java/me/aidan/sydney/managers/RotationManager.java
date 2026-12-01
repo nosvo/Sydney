@@ -32,10 +32,10 @@ public class RotationManager implements IMinecraft {
 
     private static final HashMap<String, Integer> PRIORITIES = new HashMap<>();
     static {
-        PRIORITIES.put("KillAura", 1);
+        PRIORITIES.put("Aura", 1);
         PRIORITIES.put("AutoCrystal", 2);
         PRIORITIES.put("SpeedMine", 3);
-        PRIORITIES.put("SelfFill", 4);
+        PRIORITIES.put("Burrow", 4);
     }
 
     public RotationManager() {
