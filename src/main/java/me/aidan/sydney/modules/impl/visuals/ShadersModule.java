@@ -29,6 +29,11 @@ public class ShadersModule extends Module {
     public BooleanSetting others = new BooleanSetting("Others", "Renders the shader effect on miscellaneous entities.", new CategorySetting.Visibility(targets), false);
     public BooleanSetting hands = new BooleanSetting("Hands", "Renders the shader effect on your hands.", new CategorySetting.Visibility(targets), true);
 
+    public ModeSetting shader = new ModeSetting("Shader", "The shader that will be applied to the targets.", "Generic", new String[]{"Generic", "Bloom"});
+    public NumberSetting quality = new NumberSetting("Quality", "The quality of the bloom effect's blur.", new ModeSetting.Visibility(shader, "Bloom"), 3, 0, 6);
+    public NumberSetting intensity = new NumberSetting("Intensity", "The intensity of the bloom effect's glow.", new ModeSetting.Visibility(shader, "Bloom"), 1.0f, 0.0f, 6.0f);
+    public NumberSetting samples = new NumberSetting("Samples", "The amount of blur samples used by the bloom effect.", new ModeSetting.Visibility(shader, "Bloom"), 2, 1, 6);
+
     public ModeSetting mode = new ModeSetting("Mode", "The rendering that will be applied to the target block.", "Both", new String[]{"Fill", "Outline", "Both"});
     public ColorSetting fillColor = new ColorSetting("FillColor", "The color that will be used for the fill rendering.", new ModeSetting.Visibility(mode, "Fill", "Both"), ColorUtils.getDefaultFillColor());
     public ColorSetting outlineColor = new ColorSetting("OutlineColor", "The color that will be used for the outline rendering.", new ModeSetting.Visibility(mode, "Outline", "Both"), ColorUtils.getDefaultOutlineColor());
@@ -48,8 +53,8 @@ public class ShadersModule extends Module {
         if (mc.player == null || mc.world == null) return;
         if (!isValidEntity(event.getEntity())) return;
 
-        Color color = (event.getEntity() instanceof PlayerEntity player && Sydney.FRIEND_MANAGER.contains(player.getName().getString()) && !friends.getValue().equals("Sync")) ? (friends.getValue().equals("Default") ? Sydney.FRIEND_MANAGER.getDefaultFriendColor() : friendColor.getColor()) : this.fillColor.getColor();
-        event.setVertexConsumers(Sydney.SHADER_MANAGER.create(event.getVertexConsumers(), color));
+        Color color = getFriendColor(event.getEntity());
+        event.setVertexConsumers(Sydney.SHADER_MANAGER.create(event.getVertexConsumers(), color != null ? color : fillColor.getColor()));
     }
 
     @SubscribeEvent
@@ -60,7 +65,7 @@ public class ShadersModule extends Module {
             Sydney.SHADER_MANAGER.getVertexConsumerProvider().draw();
         }
 
-        if (!hands.getValue()) Sydney.SHADER_MANAGER.render(mode.getValue().equalsIgnoreCase("Fill") ? 0 : mode.getValue().equalsIgnoreCase("Outline") ? 1 : 2, fillColor.getColor().getAlpha() / 255.0f, lineWidth.getValue().floatValue(), outlineColor.getColor());
+        if (!hands.getValue()) renderShader();
     }
 
     @SubscribeEvent
@@ -84,7 +89,29 @@ public class ShadersModule extends Module {
         if (mc.player == null || mc.world == null) return;
         if (!hands.getValue()) return;
 
-        Sydney.SHADER_MANAGER.render(mode.getValue().equalsIgnoreCase("Fill") ? 0 : mode.getValue().equalsIgnoreCase("Outline") ? 1 : 2, fillColor.getColor().getAlpha() / 255.0f, lineWidth.getValue().floatValue(), outlineColor.getColor());
+        renderShader();
+    }
+
+    private void renderShader() {
+        if (shader.getValue().equalsIgnoreCase("Bloom")) {
+            Sydney.SHADER_MANAGER.renderBloom(fillColor.getColor().getAlpha() / 255.0f, intensity.getValue().floatValue(), quality.getValue().intValue() * samples.getValue().intValue(), fillColor.getColor());
+            return;
+        }
+
+        Sydney.SHADER_MANAGER.render(mode.getValue().equalsIgnoreCase("Fill") ? 0 : mode.getValue().equalsIgnoreCase("Outline") ? 1 : 2, fillColor.getColor().getAlpha() / 255.0f, lineWidth.getValue().floatValue(), outlineColor.getColor(), getFriendColor());
+    }
+
+    private Color getFriendColor(Entity entity) {
+        if (!(entity instanceof PlayerEntity player)) return null;
+        if (!Sydney.FRIEND_MANAGER.contains(player.getName().getString())) return null;
+
+        return getFriendColor();
+    }
+
+    private Color getFriendColor() {
+        if (friends.getValue().equals("Sync")) return null;
+
+        return friends.getValue().equals("Default") ? Sydney.FRIEND_MANAGER.getDefaultFriendColor() : friendColor.getColor();
     }
 
     public boolean isValidEntity(Entity entity) {

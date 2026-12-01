@@ -40,7 +40,7 @@ public class ShaderManager implements IMinecraft {
         mc.getFramebuffer().beginWrite(false);
     }
 
-    public void render(int renderMode, float fillOpacity, float lineWidth, Color outlineColor) {
+    public void render(int renderMode, float fillOpacity, float lineWidth, Color outlineColor, Color friendColor) {
         PostEffectProcessor shader = mc.getShaderLoader().loadPostEffect(Identifier.of(Sydney.MOD_ID, "outline"), DefaultFramebufferSet.MAIN_ONLY);
         ShaderProgram program = ((PostEffectProcessorAccessor) shader).getPasses().getFirst().getProgram();
 
@@ -49,8 +49,28 @@ public class ShaderManager implements IMinecraft {
         program.getUniform("FillOpacity").set(fillOpacity);
         program.getUniform("LineWidth").set(lineWidth);
         program.getUniform("OutlineColor").set(outlineColor.getRed() / 255.0f, outlineColor.getGreen() / 255.0f, outlineColor.getBlue() / 255.0f, outlineColor.getAlpha() / 255.0f);
+        program.getUniform("FriendColor").set(friendColor == null ? -1.0f : friendColor.getRed() / 255.0f, friendColor == null ? -1.0f : friendColor.getGreen() / 255.0f, friendColor == null ? -1.0f : friendColor.getBlue() / 255.0f, friendColor == null ? -1.0f : friendColor.getAlpha() / 255.0f);
 
         shader.render(framebuffer, ((GameRendererAccessor) mc.gameRenderer).getPool());
+        draw();
+    }
+
+    public void renderBloom(float fillOpacity, float glowIntensity, float blurRadius, Color fillColor) {
+        PostEffectProcessor shader = mc.getShaderLoader().loadPostEffect(Identifier.of(Sydney.MOD_ID, "bloom"), DefaultFramebufferSet.MAIN_ONLY);
+        List<PostEffectPass> passes = ((PostEffectProcessorAccessor) shader).getPasses();
+
+        passes.get(0).getProgram().getUniform("Radius").set(blurRadius);
+        passes.get(1).getProgram().getUniform("Radius").set(blurRadius);
+
+        ShaderProgram program = passes.get(2).getProgram();
+        program.getUniform("FillColor").set(fillColor.getRed() / 255.0f, fillColor.getGreen() / 255.0f, fillColor.getBlue() / 255.0f, fillOpacity);
+        program.getUniform("GlowIntensity").set(glowIntensity);
+
+        shader.render(framebuffer, ((GameRendererAccessor) mc.gameRenderer).getPool());
+        draw();
+    }
+
+    private void draw() {
         mc.getFramebuffer().beginWrite(false);
 
         RenderSystem.enableBlend();

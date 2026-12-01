@@ -1,0 +1,62 @@
+{
+  "targets": {
+    "blur": {},
+    "glow": {},
+    "swap": {}
+  },
+  "passes": [
+    {
+      "program": "sydney:program/blur_h",
+      "inputs": [
+        {
+          "sampler_name": "Diffuse",
+          "target": "minecraft:main",
+          "bilinear": true
+        }
+      ],
+      "output": "blur",
+      "uniforms": []
+    },
+    {
+      "program": "sydney:program/blur_v",
+      "inputs": [
+        {
+          "sampler_name": "Diffuse",
+          "target": "blur",
+          "bilinear": true
+        }
+      ],
+      "output": "glow",
+      "uniforms": []
+    },
+    {
+      "program": "sydney:program/bloom",
+      "inputs": [
+        {
+          "sampler_name": "Diffuse",
+          "target": "minecraft:main",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Glow",
+          "target": "glow",
+          "bilinear": true
+        }
+      ],
+      "output": "swap",
+      "uniforms": []
+    },
+    {
+      "program": "minecraft:post/blit",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "swap",
+          "bilinear": true
+        }
+      ],
+      "output": "minecraft:main",
+      "uniforms": []
+    }
+  ]
+}
