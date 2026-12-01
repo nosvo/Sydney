@@ -13,6 +13,7 @@ import java.awt.*;
 public class EntityModifierModule extends Module {
     public CategorySetting playersCategory = new CategorySetting("Players", "The category for the settings related to player models.");
     public BooleanSetting players = new BooleanSetting("Players", "Enabled", "Whether or not to modify player rendering.", new CategorySetting.Visibility(playersCategory), true);
+    public BooleanSetting noCluster = new BooleanSetting("NoCluster", "NoCluster", "Makes players more transparent the closer you get to them.", new CategorySetting.Visibility(playersCategory), true);
     public ColorSetting playerColor = new ColorSetting("PlayerColor", "Color", "The color that will be applied to the player models.", new CategorySetting.Visibility(playersCategory), new ColorSetting.Color(new Color(255, 255, 255, 255), false, false));
     public NumberSetting playerScale = new NumberSetting("PlayerScale", "Scale", "The scale that will be applied to the player models.", new CategorySetting.Visibility(playersCategory), 1.0, 0.0, 10.0);
 

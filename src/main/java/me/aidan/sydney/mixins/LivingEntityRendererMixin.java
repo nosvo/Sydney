@@ -41,6 +41,10 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extends LivingEntityRenderState, M extends EntityModel<? super S>> extends EntityRenderer<T, S> implements ILivingEntityRenderer, IMinecraft {
+    private static final float NO_CLUSTER_MIN_ALPHA = 13.0f / 255.0f;
+    private static final double NO_CLUSTER_FADE_START = 2.0;
+    private static final double NO_CLUSTER_FADE_END = 0.8;
+
     @Shadow protected M model;
 
     @Shadow public abstract int getMixColor(S state);
@@ -87,11 +91,29 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
 
     @ModifyArgs(method = "render(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/entity/model/EntityModel;render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;III)V"))
     private void render$render(Args args, S livingEntityRenderState, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i) {
-        if (Sydney.MODULE_MANAGER.getModule(EntityModifierModule.class).isToggled() && Sydney.MODULE_MANAGER.getModule(EntityModifierModule.class).players.getValue()) {
-            if (!((Object) this instanceof PlayerEntityRenderer)) return;
+        EntityModifierModule module = Sydney.MODULE_MANAGER.getModule(EntityModifierModule.class);
+        if (!module.isToggled()) return;
+        if (!((Object) this instanceof PlayerEntityRenderer)) return;
 
-            args.set(4, Sydney.MODULE_MANAGER.getModule(EntityModifierModule.class).playerColor.getColor().getRGB());
+        if (module.noCluster.getValue()) {
+            int alpha = Math.round(noClusterAlpha(livingEntityRenderState) * 255.0f);
+            args.set(4, (alpha << 24) | 0xFFFFFF);
+            return;
         }
+
+        if (module.players.getValue()) args.set(4, module.playerColor.getColor().getRGB());
+    }
+
+    @ModifyArgs(method = "render(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/entity/LivingEntityRenderer;getRenderLayer(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;ZZZ)Lnet/minecraft/client/render/RenderLayer;"))
+    private void render$translucent(Args args, S livingEntityRenderState, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i) {
+        EntityModifierModule module = Sydney.MODULE_MANAGER.getModule(EntityModifierModule.class);
+        if (module.isToggled() && module.noCluster.getValue() && (Object) this instanceof PlayerEntityRenderer && noClusterAlpha(livingEntityRenderState) < 1.0f) args.set(2, true);
+    }
+
+    private float noClusterAlpha(S livingEntityRenderState) {
+        double distance = Math.sqrt(livingEntityRenderState.squaredDistanceToCamera);
+        double fade = MathHelper.clamp((distance - NO_CLUSTER_FADE_END) / (NO_CLUSTER_FADE_START - NO_CLUSTER_FADE_END), 0.0, 1.0);
+        return (float) MathHelper.lerp(fade, NO_CLUSTER_MIN_ALPHA, 1.0);
     }
 
     /**
