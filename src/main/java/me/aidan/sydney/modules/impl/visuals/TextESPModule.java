@@ -8,6 +8,7 @@ import me.aidan.sydney.modules.Module;
 import me.aidan.sydney.modules.RegisterModule;
 import me.aidan.sydney.settings.impl.BooleanSetting;
 import me.aidan.sydney.settings.impl.ColorSetting;
+import me.aidan.sydney.settings.impl.NumberSetting;
 import me.aidan.sydney.utils.graphics.Renderer3D;
 import me.aidan.sydney.utils.graphics.ScalingUtils;
 import me.aidan.sydney.utils.minecraft.EntityUtils;
@@ -31,6 +32,7 @@ public class TextESPModule extends Module {
     public BooleanSetting chorus = new BooleanSetting("Chorus", "Renders text ESP on chorus sounds.", true);
 
     public BooleanSetting dynamic = new BooleanSetting("Dynamic", "Scales the text with distance so it stays readable from afar.", true);
+    public NumberSetting scale = new NumberSetting("Scale", "The size of the text.", 1.0f, 0.25f, 2.0f);
     public ColorSetting color = new ColorSetting("Color", "The color that will be used for the text ESP rendering.", new ColorSetting.Color(Color.WHITE, false, false));
 
     private final ArrayList<Chorus> chorusList = new ArrayList<>();
@@ -81,7 +83,7 @@ public class TextESPModule extends Module {
     private void renderText(MatrixStack matrices, String text, Vec3d pos) {
         Vec3d camera = mc.getEntityRenderDispatcher().camera.getPos();
         VertexConsumerProvider.Immediate vertexConsumers = mc.getBufferBuilders().getEntityVertexConsumers();
-        float scaling = ScalingUtils.getScaling(pos, dynamic.getValue());
+        float scaling = ScalingUtils.getScaling(pos, dynamic.getValue()) * scale.getValue().floatValue();
         int width = Sydney.FONT_MANAGER.getWidth(text);
 
         matrices.push();
