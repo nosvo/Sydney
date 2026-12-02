@@ -7,8 +7,9 @@ import net.minecraft.client.gui.hud.PlayerListHud;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.scoreboard.Team;
 import net.minecraft.text.MutableText;
+import net.minecraft.text.Style;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.text.TextColor;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -36,29 +37,29 @@ public abstract class PlayerListHudMixin {
 
     @Inject(method = "getPlayerName", at = @At(value = "HEAD"), cancellable = true)
     private void getPlayerName(PlayerListEntry entry, CallbackInfoReturnable<Text> info) {
-        if (Sydney.MODULE_MANAGER.getModule(ExtraTabModule.class).isToggled() && Sydney.MODULE_MANAGER.getModule(ExtraTabModule.class).friends.getValue() && Sydney.FRIEND_MANAGER.contains(entry.getProfile().getName())) {
-            if (entry.getDisplayName() != null) {
-                MutableText text = Text.empty();
+        ExtraTabModule module = Sydney.MODULE_MANAGER.getModule(ExtraTabModule.class);
+        if (!module.isToggled() || !module.friends.getValue()) return;
 
-                for (Text sibling : entry.getDisplayName().getSiblings()) {
-                    if (sibling.getString().equals(entry.getProfile().getName())) {
-                        text.append(Text.literal(entry.getProfile().getName()).formatted(Formatting.AQUA));
-                        continue;
-                    }
+        String playerName = entry.getProfile().getName();
+        if (!Sydney.FRIEND_MANAGER.contains(playerName)) return;
 
-                    if (sibling.getString().equals("] " + entry.getProfile().getName())) {
-                        text.append(Text.literal("] ").formatted(Formatting.WHITE).append(Text.literal(entry.getProfile().getName()).formatted(Formatting.AQUA)));
-                        continue;
-                    }
+        Text original = entry.getDisplayName() != null ? entry.getDisplayName() : Team.decorateName(entry.getScoreboardTeam(), Text.literal(playerName));
 
-                    text.append(sibling);
-                }
+        MutableText text = Text.empty();
+        colorName(text, original, playerName);
 
-                info.setReturnValue(applyGameModeFormatting(entry, text));
-                return;
-            }
+        info.setReturnValue(applyGameModeFormatting(entry, text));
+    }
 
-            info.setReturnValue(applyGameModeFormatting(entry, Team.decorateName(entry.getScoreboardTeam(), Text.literal(entry.getProfile().getName()))));
+    private void colorName(MutableText result, Text source, String playerName) {
+        TextColor friendColor = TextColor.fromRgb(Sydney.FRIEND_MANAGER.getDefaultFriendColor().getRGB());
+        Style style = source.getStyle();
+
+        MutableText node = source.copyContentOnly();
+        result.append(node.setStyle(node.getString().contains(playerName) ? style.withColor(friendColor) : style));
+
+        for (Text sibling : source.getSiblings()) {
+            colorName(result, sibling, playerName);
         }
     }
 }
