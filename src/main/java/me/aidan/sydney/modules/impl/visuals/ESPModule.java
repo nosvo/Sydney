@@ -142,25 +142,32 @@ public class ESPModule extends Module {
         if (maxHealth <= 0.0f) return;
 
         float ratio = MathHelper.clamp(livingEntity.getHealth() / maxHealth, 0.0f, 1.0f);
-        Color black = new Color(0, 0, 0);
         Color healthColor = Color.getHSBColor(ratio / 3.0f, 1.0f, 1.0f);
 
         float guiScale = (float) Math.max(1.0, mc.getWindow().getScaleFactor());
-        float width = 4.0f / guiScale * detailScale;
-        float thickness = width * 0.25f;
-        float gap = 3.0f / guiScale * Math.max(detailScale, 0.5f);
+        float pixel = 1.0f / guiScale;
+        float gap = Math.max(3.0f / guiScale * Math.max(detailScale, 0.5f), pixel);
 
-        float right = bounds[0] - gap;
-        float left = right - width;
-        float top = bounds[1];
-        float bottom = bounds[3];
+        float right = snapToPixel(bounds[0] - gap, guiScale);
+        float left = snapToPixel(right - Math.max(4.0f / guiScale * detailScale, pixel * 3.0f), guiScale);
+        float top = snapToPixel(bounds[1], guiScale);
+        float bottom = snapToPixel(bounds[3], guiScale);
 
-        Renderer2D.renderQuad(matrices, left, bottom - (bottom - top) * ratio, right, bottom, healthColor);
+        int barWidth = Math.round((right - left) * guiScale);
+        int barHeight = Math.round((bottom - top) * guiScale);
+        if (barWidth < 1 || barHeight < 1) return;
 
-        Renderer2D.renderQuad(matrices, left, top, right, top + thickness, black);
-        Renderer2D.renderQuad(matrices, left, bottom - thickness, right, bottom, black);
-        Renderer2D.renderQuad(matrices, left, top, left + thickness, bottom, black);
-        Renderer2D.renderQuad(matrices, right - thickness, top, right, bottom, black);
+        int borderPixels = Math.max(0, Math.min(Math.max(1, Math.round(barWidth * 0.25f)), (Math.min(barWidth, barHeight) - 1) / 2));
+        float border = borderPixels / guiScale;
+
+        float fillTop = MathHelper.clamp(snapToPixel(bottom - (bottom - top) * ratio, guiScale), top + border, bottom - border);
+
+        Renderer2D.renderQuad(matrices, left, top, right, bottom, new Color(0, 0, 0));
+        Renderer2D.renderQuad(matrices, left + border, fillTop, right - border, bottom - border, healthColor);
+    }
+
+    private static float snapToPixel(float value, float guiScale) {
+        return Math.round(value * guiScale) / guiScale;
     }
 
     private float getDetailScale(float[] bounds) {
