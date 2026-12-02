@@ -24,6 +24,8 @@ public class TextRendererMixin {
             matrices.push();
             matrices.multiplyPositionMatrix(matrix);
 
+            flush(vertexConsumerProvider);
+
             if (shadow) Sydney.FONT_MANAGER.getFontRenderer().drawString(matrices, text, x + Sydney.FONT_MANAGER.getShadowOffset(), y + Sydney.FONT_MANAGER.getShadowOffset(), color, true);
             Sydney.FONT_MANAGER.getFontRenderer().drawString(matrices, text, x, y, color, false);
 
@@ -41,6 +43,8 @@ public class TextRendererMixin {
             matrices.push();
             matrices.multiplyPositionMatrix(matrix);
 
+            flush(vertexConsumerProvider);
+
             if (shadow) Sydney.FONT_MANAGER.getFontRenderer().drawText(matrices, text, x + Sydney.FONT_MANAGER.getShadowOffset(), y + Sydney.FONT_MANAGER.getShadowOffset(), color, true);
             Sydney.FONT_MANAGER.getFontRenderer().drawText(matrices, text, x, y, color, false);
 
@@ -48,6 +52,10 @@ public class TextRendererMixin {
 
             info.setReturnValue(x + Sydney.FONT_MANAGER.getFontRenderer().getTextWidth(text));
         }
+    }
+
+    private static void flush(VertexConsumerProvider vertexConsumerProvider) {
+        if (vertexConsumerProvider instanceof VertexConsumerProvider.Immediate immediate) immediate.draw();
     }
 
     @Inject(method = "getWidth(Ljava/lang/String;)I", at = @At("HEAD"), cancellable = true)
