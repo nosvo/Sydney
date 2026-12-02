@@ -129,11 +129,14 @@ public class NameTagsModule extends Module {
             if (totemPops.getValue() && pops > 0) text += " " + ColorUtils.getTotemColor(pops) + "-" + pops;
 
             int width = Sydney.FONT_MANAGER.getWidth(text);
+            int textHeight = Sydney.FONT_MANAGER.getHeight();
 
-            if (border.getValue().equalsIgnoreCase("Fill") || border.getValue().equalsIgnoreCase("Both")) Renderer2D.renderQuad(matrices, -width / 2.0f - 1, -Sydney.FONT_MANAGER.getHeight() - 1, width / 2.0f + 2, 0, fillColor.getColor());
-            if (border.getValue().equalsIgnoreCase("Outline") || border.getValue().equalsIgnoreCase("Both")) Renderer2D.renderOutline(matrices, -width / 2.0f - 1, -Sydney.FONT_MANAGER.getHeight() - 1, width / 2.0f + 2, 0, outlineColor.getColor());
+            float padding = Math.max(0.5f, textHeight / 9.0f);
 
-            Sydney.FONT_MANAGER.drawTextWithShadow(matrices, text, -width / 2, -Sydney.FONT_MANAGER.getHeight(), vertexConsumers, Sydney.MODULE_MANAGER.getModule(FakePlayerModule.class).isToggled() && Sydney.MODULE_MANAGER.getModule(FakePlayerModule.class).getPlayer() == player ? new Color(225, 0, 70) : player.isSneaking() ? new Color(255, 170, 0) : Sydney.FRIEND_MANAGER.contains(player.getName().getString()) ? Sydney.FRIEND_MANAGER.getDefaultFriendColor() : Color.WHITE);
+            if (border.getValue().equalsIgnoreCase("Fill") || border.getValue().equalsIgnoreCase("Both")) Renderer2D.renderQuad(matrices, -width / 2.0f - padding, -textHeight - padding, width / 2.0f + padding * 2.0f, 0, fillColor.getColor());
+            if (border.getValue().equalsIgnoreCase("Outline") || border.getValue().equalsIgnoreCase("Both")) Renderer2D.renderOutline(matrices, -width / 2.0f - padding, -textHeight - padding, width / 2.0f + padding * 2.0f, 0, outlineColor.getColor());
+
+            Sydney.FONT_MANAGER.drawTextWithShadow(matrices, text, -width / 2, -textHeight, vertexConsumers, Sydney.MODULE_MANAGER.getModule(FakePlayerModule.class).isToggled() && Sydney.MODULE_MANAGER.getModule(FakePlayerModule.class).getPlayer() == player ? new Color(225, 0, 70) : player.isSneaking() ? new Color(255, 170, 0) : Sydney.FRIEND_MANAGER.contains(player.getName().getString()) ? Sydney.FRIEND_MANAGER.getDefaultFriendColor() : Color.WHITE);
 
             boolean renderedDurability = false;
             boolean renderedItems = false;
