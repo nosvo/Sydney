@@ -46,7 +46,8 @@ public abstract class HeldItemRendererMixin {
     @Shadow
     protected abstract void renderMapInOneHand(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, float equipProgress, Arm arm, float swingProgress, ItemStack stack);
 
-    @Shadow protected abstract void applyEquipOffset(MatrixStack matrices, Arm arm, float equipProgress);
+    @Shadow
+    protected abstract void applyEquipOffset(MatrixStack matrices, Arm arm, float equipProgress);
 
     @Shadow
     @Final
@@ -71,11 +72,12 @@ public abstract class HeldItemRendererMixin {
 
             matrices.push();
 
-            matrices.translate(module.translateX.getValue().floatValue(), module.translateY.getValue().floatValue(), module.translateZ.getValue().floatValue());
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(module.rotateY.getValue().floatValue()));
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(module.rotateX.getValue().floatValue()));
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(module.rotateZ.getValue().floatValue()));
-            matrices.scale(1 - (1 - module.scaleX.getValue().floatValue()), 1 - (1 - module.scaleY.getValue().floatValue()), 1 - (1 - module.scaleZ.getValue().floatValue()));
+            float side = arm == Arm.RIGHT ? 1.0F : -1.0F;
+
+            matrices.translate(
+                    module.translateX.getValue().floatValue() * side,
+                    module.translateY.getValue().floatValue(),
+                    module.translateZ.getValue().floatValue());
 
             if (item.isEmpty()) {
                 if (bl && !player.isInvisible()) {
@@ -99,7 +101,7 @@ public abstract class HeldItemRendererMixin {
                     int i = bl3 ? 1 : -1;
                     if (player.isUsingItem() && 0 < player.getItemUseTimeLeft() && player.getActiveHand() == hand) {
                         this.applyEquipOffset(matrices, arm, equipProgress);
-                        matrices.translate((float)i * -0.4785682F, -0.0943870022892952D, 0.05731530860066414D);
+                        matrices.translate((float) i * -0.4785682F, -0.0943870022892952D, 0.05731530860066414D);
                         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-11.935F));
                         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(i * 65.3F));
                         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(i * -9.785F));
@@ -134,7 +136,7 @@ public abstract class HeldItemRendererMixin {
                         }
                     }
 
-                    this.renderItem(player, item, bl3 ? ModelTransformationMode.FIRST_PERSON_RIGHT_HAND : ModelTransformationMode.FIRST_PERSON_LEFT_HAND, !bl3, matrices, vertexConsumers, light);
+                    this.renderScaledItem(module, player, item, bl3 ? ModelTransformationMode.FIRST_PERSON_RIGHT_HAND : ModelTransformationMode.FIRST_PERSON_LEFT_HAND, !bl3, matrices, vertexConsumers, light);
                 } else {
                     bl4 = Arm.RIGHT == arm;
                     int o;
@@ -170,15 +172,13 @@ public abstract class HeldItemRendererMixin {
                                 matrices.scale(1.0F, 1.0F, 1.0F + v * 0.2F);
                                 matrices.multiply(RotationAxis.NEGATIVE_Y.rotationDegrees((float) o * 45.0F));
                             }
-                            default -> {
-                            }
                         }
                     } else if (player.isUsingRiptide()) {
                         this.applyEquipOffset(matrices, arm, equipProgress);
                         o = bl4 ? 1 : -1;
                         matrices.translate((float) o * -0.4F, 0.800000011920929D, 0.30000001192092896D);
-                        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float)o * 65.0F));
-                        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)o * -85.0F));
+                        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) o * 65.0F));
+                        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) o * -85.0F));
                     } else {
                         float aa = -0.4F * MathHelper.sin(MathHelper.sqrt(swingProgress) * 3.1415927F);
                         u = 0.2F * MathHelper.sin(MathHelper.sqrt(swingProgress) * 6.2831855F);
@@ -194,13 +194,27 @@ public abstract class HeldItemRendererMixin {
                         this.applyEquipOffset(matrices, arm, equipProgress);
                         this.applySwingOffset(matrices, arm, swingProgress);
                     }
-
-                    this.renderItem(player, item, bl4 ? ModelTransformationMode.FIRST_PERSON_RIGHT_HAND : ModelTransformationMode.FIRST_PERSON_LEFT_HAND, !bl4, matrices, vertexConsumers, light);
+                    this.renderScaledItem(module, player, item, bl4 ? ModelTransformationMode.FIRST_PERSON_RIGHT_HAND : ModelTransformationMode.FIRST_PERSON_LEFT_HAND, !bl4, matrices, vertexConsumers, light);
                 }
             }
-
             matrices.pop();
         }
+    }
+
+    @Unique
+    private void renderScaledItem(ViewModelModule module, AbstractClientPlayerEntity player, ItemStack item, ModelTransformationMode mode, boolean leftHanded, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
+        float side = leftHanded ? -1.0F : 1.0F;
+
+        matrices.push();
+        matrices.scale(
+                module.scaleX.getValue().floatValue(),
+                module.scaleY.getValue().floatValue(),
+                module.scaleZ.getValue().floatValue());
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(module.rotateY.getValue().floatValue() * side));
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(module.rotateX.getValue().floatValue()));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(module.rotateZ.getValue().floatValue() * side));
+        this.renderItem(player, item, mode, leftHanded, matrices, vertexConsumers, light);
+        matrices.pop();
     }
 
     @Unique
@@ -279,16 +293,20 @@ public abstract class HeldItemRendererMixin {
             float f = MathHelper.sin(swingProgress * swingProgress * 3.1415927F);
             float g = MathHelper.sin(MathHelper.sqrt(swingProgress) * 3.1415927F);
 
-            if (Sydney.MODULE_MANAGER.getModule(SwingModule.class).rotationY.getValue()) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) i * (45.0F + f * -20.0F)));
-            if (Sydney.MODULE_MANAGER.getModule(SwingModule.class).rotationZ.getValue()) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) i * g * -20.0F));
-            if (Sydney.MODULE_MANAGER.getModule(SwingModule.class).rotationX.getValue()) matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(g * -80.0F));
-            if (Sydney.MODULE_MANAGER.getModule(SwingModule.class).rotationY.getValue()) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) i * -45.0F));
+            if (Sydney.MODULE_MANAGER.getModule(SwingModule.class).rotationY.getValue())
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) i * (45.0F + f * -20.0F)));
+            if (Sydney.MODULE_MANAGER.getModule(SwingModule.class).rotationZ.getValue())
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) i * g * -20.0F));
+            if (Sydney.MODULE_MANAGER.getModule(SwingModule.class).rotationX.getValue())
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(g * -80.0F));
+            if (Sydney.MODULE_MANAGER.getModule(SwingModule.class).rotationY.getValue())
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) i * -45.0F));
         }
     }
 
     @Inject(method = "applyEatOrDrinkTransformation", at = @At("HEAD"), cancellable = true)
     private void applyEatOrDrinkTransformation(MatrixStack matrices, float tickDelta, Arm arm, ItemStack stack, PlayerEntity player, CallbackInfo ci) {
-        if(Sydney.MODULE_MANAGER.getModule(HandProgressModule.class).isToggled() && Sydney.MODULE_MANAGER.getModule(HandProgressModule.class).staticEating.getValue()) {
+        if (Sydney.MODULE_MANAGER.getModule(HandProgressModule.class).isToggled() && Sydney.MODULE_MANAGER.getModule(HandProgressModule.class).staticEating.getValue()) {
             applyEatOrDrinkTransformation(matrices, tickDelta, arm, stack, player);
             ci.cancel();
         }
@@ -297,8 +315,8 @@ public abstract class HeldItemRendererMixin {
     @Unique
     private void applyEatOrDrinkTransformation(MatrixStack matrices, float tickDelta, Arm arm, ItemStack stack, PlayerEntity player) {
         HandProgressModule module = Sydney.MODULE_MANAGER.getModule(HandProgressModule.class);
-        float f = (float)player.getItemUseTimeLeft() - tickDelta + 1.0F;
-        float g = f / (float)stack.getMaxUseTime(player);
+        float f = (float) player.getItemUseTimeLeft() - tickDelta + 1.0F;
+        float g = f / (float) stack.getMaxUseTime(player);
         float h;
 
         if (module.isToggled() && module.staticEating.getValue()) {
@@ -313,9 +331,9 @@ public abstract class HeldItemRendererMixin {
         }
 
         int i = arm == Arm.RIGHT ? 1 : -1;
-        matrices.translate(h * 0.6F * (float)i, h * -0.5F, h * 0.0F);
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float)i * h * 90.0F));
+        matrices.translate(h * 0.6F * (float) i, h * -0.5F, h * 0.0F);
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) i * h * 90.0F));
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * 10.0F));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)i * h * 30.0F));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) i * h * 30.0F));
     }
 }
