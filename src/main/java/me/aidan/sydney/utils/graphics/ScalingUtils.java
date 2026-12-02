@@ -10,7 +10,6 @@ public class ScalingUtils implements IMinecraft {
     private static final float DYNAMIC_OFFSET = 0.0018f;
     private static final float DYNAMIC_FACTOR = 0.003f;
     private static final float REFERENCE_FOV = 70.0f;
-    private static final float FAR_GROWTH = 0.4f;
 
     private static volatile float fov = REFERENCE_FOV;
 
@@ -46,7 +45,7 @@ public class ScalingUtils implements IMinecraft {
         if (scaling <= MAX_SCALE) return Math.max(BASE_SCALE, scaling);
 
         float capDistance = Math.max(0.1f, (MAX_SCALE / fovFactor - DYNAMIC_OFFSET) / DYNAMIC_FACTOR);
-        return MAX_SCALE * (float) Math.pow(distance / capDistance, FAR_GROWTH);
+        return MAX_SCALE * (float) (distance / capDistance);
     }
 
     private static float getFovFactor() {
