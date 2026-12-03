@@ -15,7 +15,7 @@ A Minecraft utility mod for **1.21.4**.
 ## Building
 
 ```bash
-./gradlew build
+./gradlew clean build
 ```
 
 The output jar is placed in `build/libs/`.
