@@ -44,8 +44,11 @@ import org.lwjgl.opengl.GL11;
 
 import java.awt.*;
 import java.text.DecimalFormat;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RegisterModule(name = "NameTags", description = "Replaces the default Minecraft NameTag with a more visible and customizable one.", category = Module.Category.VISUALS)
 public class NameTagsModule extends Module {
@@ -70,16 +73,44 @@ public class NameTagsModule extends Module {
 
     private final ItemRenderState itemRenderState = new ItemRenderState();
 
+    private static final long FADE_DURATION = 400L;
+
+    private final Map<PlayerEntity, Long> fadingPlayers = new LinkedHashMap<>();
+    private final List<PlayerEntity> renderedPlayers = new ArrayList<>();
+
     @SubscribeEvent
     public void onRenderWorld(RenderWorldEvent.Post event) {
         MatrixStack matrices = event.getMatrices();
         VertexConsumerProvider.Immediate vertexConsumers = mc.getBufferBuilders().getEntityVertexConsumers();
 
+        long now = System.currentTimeMillis();
+        fadingPlayers.entrySet().removeIf(entry -> now - entry.getValue() > FADE_DURATION);
+
+        List<PlayerEntity> players = new ArrayList<>();
         for (PlayerEntity player : mc.world.getPlayers().stream().sorted(Comparator.comparing(p -> -mc.player.distanceTo(p))).toList()) {
             if (player == mc.player) continue;
-            if (!player.isAlive() || player.deathTime > 0) continue;
-            if (antiBot.getValue() && EntityUtils.isBot(player)) continue;
-            if (!Renderer3D.isFrustumVisible(player.getBoundingBox())) continue;
+
+            boolean alive = player.isAlive() && player.deathTime <= 0;
+            if (alive && !(antiBot.getValue() && EntityUtils.isBot(player)) && Renderer3D.isFrustumVisible(player.getBoundingBox())) {
+                players.add(player);
+            } else if (!alive && fadingPlayers.containsKey(player)) {
+                players.add(player);
+            }
+        }
+
+        for (PlayerEntity player : renderedPlayers) {
+            if (!player.isAlive() || player.deathTime > 0 || player.isRemoved()) fadingPlayers.putIfAbsent(player, now);
+        }
+
+        renderedPlayers.clear();
+        for (PlayerEntity player : players) if (!fadingPlayers.containsKey(player)) renderedPlayers.add(player);
+
+        for (PlayerEntity player : fadingPlayers.keySet()) if (!players.contains(player)) players.add(player);
+
+        for (PlayerEntity player : players) {
+            Long fadeStart = fadingPlayers.get(player);
+            float alpha = fadeStart == null ? 1.0f : 1.0f - (now - fadeStart) / (float) FADE_DURATION;
+            if (alpha <= 0.08f) continue;
 
             double x = MathHelper.lerp(event.getTickDelta(), player.lastRenderX, player.getX());
             double y = MathHelper.lerp(event.getTickDelta(), player.lastRenderY, player.getY()) + (player.isSneaking() ? 1.9f : 2.1f);
@@ -133,10 +164,14 @@ public class NameTagsModule extends Module {
 
             float padding = Math.max(0.5f, textHeight / 9.0f);
 
-            if (border.getValue().equalsIgnoreCase("Fill") || border.getValue().equalsIgnoreCase("Both")) Renderer2D.renderQuad(matrices, -width / 2.0f - padding, -textHeight - padding, width / 2.0f + padding * 2.0f, 0, fillColor.getColor());
-            if (border.getValue().equalsIgnoreCase("Outline") || border.getValue().equalsIgnoreCase("Both")) Renderer2D.renderOutline(matrices, -width / 2.0f - padding, -textHeight - padding, width / 2.0f + padding * 2.0f, 0, outlineColor.getColor());
+            Color fill = ColorUtils.getColor(fillColor.getColor(), (int) (fillColor.getColor().getAlpha() * alpha));
+            Color outline = ColorUtils.getColor(outlineColor.getColor(), (int) (outlineColor.getColor().getAlpha() * alpha));
 
-            Sydney.FONT_MANAGER.drawTextWithShadow(matrices, text, -width / 2, -textHeight, vertexConsumers, Sydney.MODULE_MANAGER.getModule(FakePlayerModule.class).isToggled() && Sydney.MODULE_MANAGER.getModule(FakePlayerModule.class).getPlayer() == player ? new Color(225, 0, 70) : player.isSneaking() ? new Color(255, 170, 0) : Sydney.FRIEND_MANAGER.contains(player.getName().getString()) ? Sydney.FRIEND_MANAGER.getDefaultFriendColor() : Color.WHITE);
+            if (border.getValue().equalsIgnoreCase("Fill") || border.getValue().equalsIgnoreCase("Both")) Renderer2D.renderQuad(matrices, -width / 2.0f - padding, -textHeight - padding, width / 2.0f + padding * 2.0f, 0, fill);
+            if (border.getValue().equalsIgnoreCase("Outline") || border.getValue().equalsIgnoreCase("Both")) Renderer2D.renderOutline(matrices, -width / 2.0f - padding, -textHeight - padding, width / 2.0f + padding * 2.0f, 0, outline);
+
+            Color nameColor = Sydney.MODULE_MANAGER.getModule(FakePlayerModule.class).isToggled() && Sydney.MODULE_MANAGER.getModule(FakePlayerModule.class).getPlayer() == player ? new Color(225, 0, 70) : player.isSneaking() ? new Color(255, 170, 0) : Sydney.FRIEND_MANAGER.contains(player.getName().getString()) ? Sydney.FRIEND_MANAGER.getDefaultFriendColor() : Color.WHITE;
+            Sydney.FONT_MANAGER.drawTextWithShadow(matrices, text, -width / 2, -textHeight, vertexConsumers, ColorUtils.getColor(nameColor, (int) (nameColor.getAlpha() * alpha)));
 
             boolean renderedDurability = false;
             boolean renderedItems = false;
@@ -153,6 +188,8 @@ public class NameTagsModule extends Module {
                     }
                 }
             }
+
+            if (alpha < 0.999f) RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, alpha);
 
             for (int i = 0; i < 6; i++) {
                 ItemStack stack = getItem(player, i);
@@ -270,6 +307,8 @@ public class NameTagsModule extends Module {
                 Sydney.FONT_MANAGER.drawTextWithShadow(matrices, itemText, 0, 0, vertexConsumers, Color.WHITE);
                 matrices.pop();
             }
+
+            if (alpha < 0.999f) RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 
             matrices.pop();
         }

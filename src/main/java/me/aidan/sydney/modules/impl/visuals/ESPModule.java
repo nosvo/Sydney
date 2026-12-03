@@ -25,7 +25,9 @@ import net.minecraft.util.math.Vec3d;
 
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RegisterModule(name = "ESP", description = "Renders a box ESP around entities that you have selected.", category = Module.Category.VISUALS)
 public class ESPModule extends Module {
@@ -48,8 +50,10 @@ public class ESPModule extends Module {
     public BooleanSetting health = new BooleanSetting("Health", "Renders the entity's health as a black bar on the left side of the 2D frame.", new ModeSetting.Visibility(type, "2D"), true);
 
     private static final float DETAIL_REFERENCE_SIZE = 40.0f;
+    private static final long FADE_DURATION = 400L;
 
     private List<Entity> targetEntities = new ArrayList<>();
+    private final Map<Entity, Long> fadingEntities = new LinkedHashMap<>();
 
     @SubscribeEvent
     public void onTick(TickEvent event) {
@@ -62,6 +66,13 @@ public class ESPModule extends Module {
 
             targetEntities.add(entity);
         }
+
+        long now = System.currentTimeMillis();
+        for (Entity entity : this.targetEntities) {
+            if (!targetEntities.contains(entity) || !entity.isAlive() || entity.isRemoved()) fadingEntities.putIfAbsent(entity, now);
+        }
+
+        fadingEntities.entrySet().removeIf(entry -> now - entry.getValue() > FADE_DURATION);
 
         this.targetEntities = targetEntities;
     }
@@ -83,27 +94,41 @@ public class ESPModule extends Module {
     @SubscribeEvent
     public void onRenderOverlay(RenderOverlayEvent event) {
         if (mc.world == null) return;
-        if (targetEntities.isEmpty()) return;
         if (!type.getValue().equalsIgnoreCase("2D")) return;
+
+        long now = System.currentTimeMillis();
+        fadingEntities.entrySet().removeIf(entry -> now - entry.getValue() > FADE_DURATION);
 
         MatrixStack matrices = event.getMatrices();
 
         for (Entity entity : targetEntities) {
-            float[] bounds = getFrameBounds(entity, event.getTickDelta());
-            if (bounds == null) continue;
-
-            float detailScale = getDetailScale(bounds);
-
-            if (mode.getValue().equalsIgnoreCase("Fill") || mode.getValue().equalsIgnoreCase("Both")) renderFill(matrices, bounds[0], bounds[1], bounds[2], bounds[3]);
-            if (mode.getValue().equalsIgnoreCase("Outline") || mode.getValue().equalsIgnoreCase("Both")) renderOutline(matrices, bounds[0], bounds[1], bounds[2], bounds[3], detailScale);
-            if (health.getValue()) renderHealth(matrices, entity, bounds, detailScale);
+            if (fadingEntities.containsKey(entity)) continue;
+            renderEntity(matrices, entity, event.getTickDelta(), 1.0f);
         }
+
+        for (Map.Entry<Entity, Long> entry : fadingEntities.entrySet()) {
+            float alpha = 1.0f - (now - entry.getValue()) / (float) FADE_DURATION;
+            if (alpha <= 0.05f) continue;
+
+            renderEntity(matrices, entry.getKey(), event.getTickDelta(), alpha);
+        }
+    }
+
+    private void renderEntity(MatrixStack matrices, Entity entity, float tickDelta, float alpha) {
+        float[] bounds = getFrameBounds(entity, tickDelta);
+        if (bounds == null) return;
+
+        float detailScale = getDetailScale(bounds);
+
+        if (mode.getValue().equalsIgnoreCase("Fill") || mode.getValue().equalsIgnoreCase("Both")) renderFill(matrices, bounds[0], bounds[1], bounds[2], bounds[3], alpha);
+        if (mode.getValue().equalsIgnoreCase("Outline") || mode.getValue().equalsIgnoreCase("Both")) renderOutline(matrices, bounds[0], bounds[1], bounds[2], bounds[3], detailScale, alpha);
+        if (health.getValue()) renderHealth(matrices, entity, bounds, detailScale, alpha);
     }
 
     public float[] getFrameBounds(Entity entity, float tickDelta) {
         if (mc.world == null) return null;
         if (!type.getValue().equalsIgnoreCase("2D")) return null;
-        if (!targetEntities.contains(entity)) return null;
+        if (!targetEntities.contains(entity) && !fadingEntities.containsKey(entity)) return null;
 
         float screenWidth = mc.getWindow().getScaledWidth();
         float screenHeight = mc.getWindow().getScaledHeight();
@@ -120,8 +145,8 @@ public class ESPModule extends Module {
         return bounds;
     }
 
-    private void renderFill(MatrixStack matrices, float left, float top, float right, float bottom) {
-        Color color = fillColor.getColor();
+    private void renderFill(MatrixStack matrices, float left, float top, float right, float bottom, float alpha) {
+        Color color = ColorUtils.getColor(fillColor.getColor(), (int) (fillColor.getColor().getAlpha() * alpha));
 
         if (!fillMode.getValue().equalsIgnoreCase("Gradient")) {
             Renderer2D.renderQuad(matrices, left, top, right, bottom, color);
@@ -135,7 +160,7 @@ public class ESPModule extends Module {
         Renderer2D.renderGradient(matrices, left, middle, right, bottom, transparent, color);
     }
 
-    private void renderHealth(MatrixStack matrices, Entity entity, float[] bounds, float detailScale) {
+    private void renderHealth(MatrixStack matrices, Entity entity, float[] bounds, float detailScale, float alpha) {
         if (!(entity instanceof LivingEntity livingEntity)) return;
 
         float maxHealth = livingEntity.getMaxHealth();
@@ -162,8 +187,8 @@ public class ESPModule extends Module {
 
         float fillTop = MathHelper.clamp(snapToPixel(bottom - (bottom - top) * ratio, guiScale), top + border, bottom - border);
 
-        Renderer2D.renderQuad(matrices, left, top, right, bottom, new Color(0, 0, 0));
-        Renderer2D.renderQuad(matrices, left + border, fillTop, right - border, bottom - border, healthColor);
+        Renderer2D.renderQuad(matrices, left, top, right, bottom, new Color(0, 0, 0, (int) (255 * alpha)));
+        Renderer2D.renderQuad(matrices, left + border, fillTop, right - border, bottom - border, ColorUtils.getColor(healthColor, (int) (healthColor.getAlpha() * alpha)));
     }
 
     private static float snapToPixel(float value, float guiScale) {
@@ -175,9 +200,10 @@ public class ESPModule extends Module {
         return MathHelper.clamp(size / DETAIL_REFERENCE_SIZE, 0.3f, 1.0f);
     }
 
-    private void renderOutline(MatrixStack matrices, float left, float top, float right, float bottom, float detailScale) {
-        Color sideColor = new Color(0, 0, 0);
-        Color cornerColor = new Color(64, 64, 64);
+    private void renderOutline(MatrixStack matrices, float left, float top, float right, float bottom, float detailScale, float alpha) {
+        int outlineAlpha = (int) (255 * alpha);
+        Color sideColor = new Color(0, 0, 0, outlineAlpha);
+        Color cornerColor = new Color(64, 64, 64, outlineAlpha);
 
         float sideHalf = 0.25f * detailScale;
         float armHalf = 0.5f * detailScale;
