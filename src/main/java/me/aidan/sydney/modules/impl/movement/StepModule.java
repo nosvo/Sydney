@@ -4,8 +4,10 @@ import me.aidan.sydney.Sydney;
 import me.aidan.sydney.events.SubscribeEvent;
 import me.aidan.sydney.events.impl.PlayerUpdateEvent;
 import me.aidan.sydney.events.impl.UpdateMovementEvent;
+import me.aidan.sydney.events.listeners.AlwaysTickListener;
 import me.aidan.sydney.modules.Module;
 import me.aidan.sydney.modules.RegisterModule;
+import me.aidan.sydney.modules.impl.combat.SurroundModule;
 import me.aidan.sydney.settings.impl.BooleanSetting;
 import me.aidan.sydney.settings.impl.ModeSetting;
 import me.aidan.sydney.settings.impl.NumberSetting;
@@ -16,6 +18,19 @@ public class StepModule extends Module {
     public ModeSetting mode = new ModeSetting("Mode", "The mode that will be used to climb over blocks.", "Vanilla", new String[]{"Vanilla", "NCP"});
     public NumberSetting height = new NumberSetting("Height", "The maximum height at which blocks can be climbed over.", 2.0f, 0.0f, 12.0f);
     public BooleanSetting useTimer = new BooleanSetting("UseTimer", "Uses timer to slow you down while climbing.", new ModeSetting.Visibility(mode, "NCP"), true);
+    public BooleanSetting disableInSurround = new BooleanSetting(
+            "Disable In Surround",
+            "Disables step when using Surround.",
+            false
+    );
+    public BooleanSetting disableInHole = new BooleanSetting(
+            "Disable In Holes",
+            "Disables step when getting into holes.",
+            false
+    );
+    
+    private boolean AlreadyInSurround = false;
+    private boolean AlreadyInHole = false;
 
     private boolean resetTimer = false;
 
@@ -69,4 +84,47 @@ public class StepModule extends Module {
             default -> null;
         };
     }
+    public void checkSurround() {
+        if (mc.player == null || mc.world == null) return;
+        if (!disableInSurround.getValue()) return;
+
+        boolean surroundEnabled = Sydney.MODULE_MANAGER
+                .getModule(SurroundModule.class).isToggled();
+
+        if (surroundEnabled && !AlreadyInSurround) {
+            AlreadyInSurround = true;
+
+            if (isToggled()) {
+                setToggled(false);
+            }
+
+            return;
+        }
+
+        if (!surroundEnabled) {
+            AlreadyInSurround = false;
+        }
+    }
+
+    public void checkHole() {
+        if (mc.player == null || mc.world == null) return;
+
+        if (!disableInHole.getValue()) return;
+
+        boolean inHole = AlwaysTickListener.inHole;
+
+        if (inHole && isToggled() && !AlreadyInHole) {
+            setToggled(false);
+            AlreadyInHole = true;
+        } 
+
+        if (!inHole) {
+            AlreadyInHole = false;
+        }
+    }
+
+
+
+
+
 }

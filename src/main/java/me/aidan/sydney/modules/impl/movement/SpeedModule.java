@@ -2,11 +2,14 @@ package me.aidan.sydney.modules.impl.movement;
 
 import me.aidan.sydney.Sydney;
 import me.aidan.sydney.events.SubscribeEvent;
+import me.aidan.sydney.events.listeners.AlwaysTickListener;
 import me.aidan.sydney.events.impl.PlayerMoveEvent;
+import me.aidan.sydney.events.impl.PlayerUpdateEvent;
 import me.aidan.sydney.events.impl.TickEvent;
 import me.aidan.sydney.mixins.accessors.Vec3dAccessor;
 import me.aidan.sydney.modules.Module;
 import me.aidan.sydney.modules.RegisterModule;
+import me.aidan.sydney.modules.impl.combat.SurroundModule;
 import me.aidan.sydney.modules.impl.miscellaneous.fakeplayer.FakePlayerModule;
 import me.aidan.sydney.settings.impl.BooleanSetting;
 import me.aidan.sydney.settings.impl.ModeSetting;
@@ -18,9 +21,11 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Vector2d;
+import net.minecraft.util.math.BlockPos;
 
 @RegisterModule(name = "Speed", description = "Makes it so that you move faster than normal.", category = Module.Category.MOVEMENT)
 public class SpeedModule extends Module {
@@ -28,6 +33,23 @@ public class SpeedModule extends Module {
 
     public NumberSetting vanillaSpeed = new NumberSetting("VanillaSpeed", "Speed", "The speed that will be applied to your movement.", new ModeSetting.Visibility(mode, "Vanilla"), 10.0, 0.0, 20.0);
     public BooleanSetting vanillaOnGround = new BooleanSetting("VanillaOnGround", "OnGround", "Only applies the speed when you are on ground.", new ModeSetting.Visibility(mode, "Vanilla"), false);
+
+    // Surround Disable Related stuff
+
+    public BooleanSetting disableInSurround = new BooleanSetting(
+            "Disable In Surround",
+            "Disables speed when using Surround.",
+            false
+    );
+    public BooleanSetting disableInHole = new BooleanSetting(
+            "Disable In Holes",
+            "Disables speed when getting into holes.",
+            false
+    );
+
+    private boolean AlreadyInSurround = false;
+    private boolean AlreadyInHole = false;
+
 
     public BooleanSetting useTimer = new BooleanSetting("UseTimer", "Adds a timer multiplier when strafing.", new ModeSetting.Visibility(mode, "Strafe", "StrafeStrict"), false);
     public BooleanSetting timerBypass = new BooleanSetting("Bypass", "Allows you to use timer on certain servers.", new BooleanSetting.Visibility(useTimer, true), true);
@@ -41,22 +63,57 @@ public class SpeedModule extends Module {
     private int stage, ticks;
     private boolean pressed = false;
 
+
     @Override
     public void onEnable() {
         stage = 1;
         ticks = 0;
     }
 
-    @Override
-    public void onDisable() {
-        Sydney.WORLD_MANAGER.setTimerMultiplier(1.0f);
-        if(pressed) mc.options.jumpKey.setPressed(false);
+    public void checkSurround() {
+        if (mc.player == null || mc.world == null) return;
+        if (!disableInSurround.getValue()) return;
+
+        boolean surroundEnabled = Sydney.MODULE_MANAGER
+                .getModule(SurroundModule.class).isToggled();
+
+        if (surroundEnabled && !AlreadyInSurround) {
+            AlreadyInSurround = true;
+
+            if (isToggled()) {
+                setToggled(false);
+            }
+
+            return;
+        }
+
+        if (!surroundEnabled) {
+            AlreadyInSurround = false;
+        }
+    }
+
+    public void checkHole() {
+        if (mc.player == null || mc.world == null) return;
+
+        if (!disableInHole.getValue()) return;
+
+        boolean inHole = AlwaysTickListener.inHole;
+
+        if (inHole && isToggled() && !AlreadyInHole) {
+            setToggled(false);
+            AlreadyInHole = true;
+        }
+
+        if (!inHole) {
+            AlreadyInHole = false;
+        }
     }
 
     @SubscribeEvent
     public void onTick(TickEvent event) {
         if (mc.player == null || mc.world == null) return;
 
+        
         if (mode.getValue().equalsIgnoreCase("Strafe") || mode.getValue().equalsIgnoreCase("StrafeStrict")) {
             distance = Math.sqrt(MathHelper.square(mc.player.getX() - mc.player.prevX) + MathHelper.square(mc.player.getZ() - mc.player.prevZ));
             boolean flag = MovementUtils.isMoving() && !mc.player.isSneaking() && !mc.player.isInFluid() && mc.player.fallDistance < 5.0f;
@@ -88,6 +145,7 @@ public class SpeedModule extends Module {
         }
     }
 
+    
     @SubscribeEvent
     public void onPlayerMove(PlayerMoveEvent event) {
         if (mode.getValue().equalsIgnoreCase("Strafe") || mode.getValue().equalsIgnoreCase("StrafeStrict")) {

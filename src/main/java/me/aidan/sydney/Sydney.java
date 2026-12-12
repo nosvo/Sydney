@@ -3,6 +3,7 @@ package me.aidan.sydney;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import me.aidan.sydney.commands.CommandManager;
+import me.aidan.sydney.events.listeners.AlwaysTickListener;
 import me.aidan.sydney.events.EventHandler;
 import me.aidan.sydney.gui.ClickGuiScreen;
 import me.aidan.sydney.managers.*;
@@ -75,6 +76,8 @@ public class Sydney implements ModInitializer {
 
 		MODULE_MANAGER = new ModuleManager();
 		COMMAND_MANAGER = new CommandManager();
+
+		EVENT_HANDLER.subscribe(new AlwaysTickListener());
 	}
 
 	public static void onPostInitialize() {
