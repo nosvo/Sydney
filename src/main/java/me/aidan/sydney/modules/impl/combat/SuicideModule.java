@@ -10,6 +10,10 @@ import me.aidan.sydney.settings.impl.BooleanSetting;
 import me.aidan.sydney.utils.minecraft.InventoryUtils;
 import net.minecraft.screen.slot.SlotActionType;
 
+import me.aidan.sydney.events.impl.PacketReceiveEvent;
+import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
+
+
 @RegisterModule(name = "Suicide", description = "Makes all of the combat modules target you so that you die.", category = Module.Category.COMBAT)
 public class SuicideModule extends Module {
     public BooleanSetting offhandOverride = new BooleanSetting("OffhandOverride", "Changes the target offhand item in order to make it easier to die.", true);
@@ -52,6 +56,15 @@ public class SuicideModule extends Module {
     @SubscribeEvent
     public void onPlayerLogin(ClientConnectEvent event) {
         if (loginDisable.getValue()) setToggled(false);
+    }
+    
+    @SubscribeEvent
+    public void onPacketReceive(PacketReceiveEvent event) {
+        if (!deathDisable.getValue()) return;
+
+        if (event.getPacket() instanceof PlayerRespawnS2CPacket) {
+            setToggled(false);
+        }
     }
 
     @Override

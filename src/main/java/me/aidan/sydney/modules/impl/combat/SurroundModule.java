@@ -72,6 +72,7 @@ public class SurroundModule extends Module {
         if(center.getValue()) mc.player.setPosition(lastPosition.getX() + 0.5, lastPosition.getY(), lastPosition.getZ() + 0.5);
     }
 
+
     @SubscribeEvent
     public void onPlayerJump(PlayerJumpEvent event) {
         if (settings.jumpDisabled()) {
@@ -82,6 +83,8 @@ public class SurroundModule extends Module {
     @SubscribeEvent
     public void onPlayerUpdate(PlayerUpdateEvent event) {
         if (mc.player == null || mc.world == null) return;
+
+        
 
         if (settings.disableRequested()) {
             setToggled(false);
